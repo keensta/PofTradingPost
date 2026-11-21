@@ -54,8 +54,7 @@ end
 local function buildTabFor(page, value)
     destroyOldTab()
     
-    
-    local root = prettyui.NewComponent(ui.Layer, page.content)
+    local root = ui.Layer.new(page.content)
     root:SetPos(0, 0)
     root:SetSize(0, 0, 1.0, 1.0)
     root.clickthrough = true
