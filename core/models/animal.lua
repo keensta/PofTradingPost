@@ -96,11 +96,11 @@ function Animal:setTrait(slotIndex, traitName)
         return true
     end
 
-    if AnimalTraits.isValid(traitName, slotIndex) then
+    if AnimalTraits.isValid(traitName, slotIndex, self.species) then
         self.traits[slotIndex] = traitName
         return true
     else
-        print("Error: " .. traitName .. " cannot be placed in slot " .. slotIndex)
+        print("Error: " .. traitName .. " cannot be placed in slot " .. slotIndex .. " for " .. tostring(self.species))
         return false
     end
 end
@@ -130,8 +130,8 @@ function Animal.formatPrice(value)
 end
 
 --[[
- Turns player typed prices into whole coins: "250000", "250,000", "250k", "1.5m", "2b".
- Returns nil if the text isn't a valid price.
+    Turns player typed prices into whole coins: "250000", "250,000", "250k", "1.5m", "2b".
+    Returns nil if the text isn't a valid price.
 ]]
  function Animal.parsePrice(text)
     if text == nil then return nil end

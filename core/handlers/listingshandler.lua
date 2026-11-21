@@ -10,6 +10,10 @@ local Api = require("core/data/api")
     Listings are kept once per ID in byId and updated in place whichever request they came from
     (a variant page, /listings/mine, the listings attached to /offers, or an accept/reverse response).
 
+    /listings/mine is only fetched ONCE per connection. After that create / update / cancel / accept / reverse
+    keep myListingIds up to date locally, so opening the Manage tab doesn't hit the API again.
+    A new connection (AuthChanged ready, e.g. Reconnect or a new key) marks it stale so it's fetched again.
+
     ListingsUpdated payload:
         type      - "variants" - sidebar variant list loaded
                     "variantLoaded"- a page of one variant loaded
@@ -31,12 +35,15 @@ local ListingsHandler = {
     variants = {},
     variantPages = {},
     myListingIds = {},
+    myListingsLoaded = false,
+    myListingsCallbacks = nil, -- not nil while GET /listings/mine is in flight
     ready = false,
     ticks = 0,
     variantsLoadedAt = nil,
 }
 
 local FRESH_TICKS = 100
+local SUBSCRIBER_ID = "pofTradingPost_listingsHandler"
 
 local function fire(eventType, listing, extra)
     local payload = extra or {}
@@ -66,9 +73,18 @@ function ListingsHandler:init()
     self.variants = {}
     self.variantPages = {}
     self.myListingIds = {}
+    self.myListingsLoaded = false
+    self.myListingsCallbacks = nil
     self.ready = true
     self.ticks = 0
     self.variantsLoadedAt = nil
+
+    -- New connection (could be a different key), our listings need fetching again next time they're asked for
+    PofEvent.AuthChanged.Subscribe(SUBSCRIBER_ID, function(change)
+        if change.ready then
+            self.myListingsLoaded = false
+        end
+    end)
 end
 
 -- Adds or updates one listing from API data. Returns the Listing.
@@ -227,19 +243,43 @@ function ListingsHandler:getPlayerListings()
     return out
 end
 
-function ListingsHandler:loadMyListings(onDone)
+--[[
+    GET /listings/mine, only if we haven't got them yet this connection (or force is true).
+    Calls made while it's already loading wait for that same request instead of sending another.
+]]
+function ListingsHandler:loadMyListings(onDone, force)
+    if self.myListingsCallbacks ~= nil then
+        self.myListingsCallbacks[#self.myListingsCallbacks + 1] = onDone
+        return
+    end
+
+    if self.myListingsLoaded and not force then
+        return finish(onDone, true)
+    end
+
+    self.myListingsCallbacks = { onDone }
+
     Api.getMyListings(function(ok, data)
-        if not ok then return finish(onDone, false, data) end
+        local callbacks = self.myListingsCallbacks or {}
 
-        self.myListingIds = {}
+        self.myListingsCallbacks = nil
 
-        for _, listingData in ipairs(data.listings or {}) do
-            local listing = self:storeListing(listingData)
-            self.myListingIds[#self.myListingIds + 1] = listing.id
+        if ok then
+            self.myListingIds = {}
+
+            for _, listingData in ipairs(data.listings or {}) do
+                local listing = self:storeListing(listingData)
+                self.myListingIds[#self.myListingIds + 1] = listing.id
+            end
+
+            self.myListingsLoaded = true
+
+            fire("mineLoaded")
         end
 
-        fire("mineLoaded")
-        finish(onDone, true)
+        for _, callback in ipairs(callbacks) do
+            finish(callback, ok, not ok and data or nil)
+        end
     end)
 end
 
@@ -321,7 +361,7 @@ function ListingsHandler:onTick()
 end
 
 function ListingsHandler:shutdown()
-
+    PofEvent.AuthChanged.Unsubscribe(SUBSCRIBER_ID)
 end
 
 return ListingsHandler

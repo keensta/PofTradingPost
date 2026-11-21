@@ -14,8 +14,8 @@ local Settings = require("core/data/settings")
     Requests are queued and sent ONE AT A TIME:
     - Calling Api.x() only adds a job to the queue, nothing is sent straight away.
     - The next job only starts once the current one has finished (or timed out).
-    - A GET for a path that's already waiting in the queue doesn't send twice, the
-      callbacks are added to the waiting job instead.
+    - A GET for a path that's already waiting in the queue OR already in flight doesn't send
+      twice, the callbacks are added to that job instead.
     - onDone is always called later (never synchronously), even for errors like
       missing permission, so callers behave the same either way.
 
@@ -187,8 +187,13 @@ local function request(method, path, body, onDone, options)
     onDone = onDone or function() end
     options = options or {}
 
-    -- Same GET already waiting? Share it instead of sending twice.
+    -- Same GET already in flight or waiting? Share it instead of sending twice.
     if method == "GET" then
+        if current ~= nil and not current.done and current.method == "GET" and current.path == path then
+            current.callbacks[#current.callbacks + 1] = onDone
+            return
+        end
+
         for _, waiting in ipairs(queue) do
             if waiting.method == "GET" and waiting.path == path then
                 waiting.callbacks[#waiting.callbacks + 1] = onDone
@@ -235,9 +240,12 @@ end
 
 -- Auth -------------------------------------------------------------------------------
 
--- First start with no saved key. 409 = tracking ID already registered.
-function Api.register(trackingId, displayName, onDone)
-    request("POST", "/auth/register", { trackingId = trackingId, displayName = displayName }, onDone, { noKey = true })
+--[[ 
+    First start with no saved key. The server makes a new player and sends back { secretKey }.
+    No tracking ID is ever sent. The secret key is the only thing that identifies a player. 
+]]
+function Api.register(displayName, onDone)
+    request("POST", "/auth/register", { displayName = displayName }, onDone, { noKey = true })
 end
 
 -- Every start-up: checks the key and keeps the display name current. 401 = bad key.

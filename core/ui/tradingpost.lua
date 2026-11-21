@@ -53,8 +53,9 @@ end
 ]]
 local function buildTabFor(page, value)
     destroyOldTab()
-
-    local root = ui.Layer.new(page.content)
+    
+    
+    local root = prettyui.NewComponent(ui.Layer, page.content)
     root:SetPos(0, 0)
     root:SetSize(0, 0, 1.0, 1.0)
     root.clickthrough = true
@@ -101,9 +102,9 @@ function TradingPostUI.createWindow(parent, onClose)
     TradingPostUI.parent = parent
 
     local window = prettyui.Window.new(parent, {
-        title = "Trading Post",
         categoryID = "auto",
-        x = -400,
+        title = "Trading Post",
+        x = -800,
         y = -350,
         xAnchor = 0.5,
         yAnchor = 0.5,

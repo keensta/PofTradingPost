@@ -7,8 +7,11 @@ local OfferDialog = require("core/ui/dialogs/offerdialog")
 --[[
     Everyone's active listings, one animal type (variant) at a time.
 
-    Sidebar comes from GET /listings/variants (types that have listings, with counts).
-    Picking one loads GET /listings?variant=X, 200 at a time, Load More gets the next 200.
+    Filter bar at the top: Type combo box (from GET /listings/variants, types that have listings, with counts),
+    Sort By combo box and an Apply button. Changing the combo boxes does nothing on its own, the table
+    only gets new rows when Apply is pressed (GET /listings?variant=X, 2000 at a time, Load More gets the next 2000
+    subjest to change need to run tests on load times for higher listing loads to maybe just get rid of loadmore button).
+
     Players make offers from here. Your own listings show as "Yours" and listings you've
     already got a pending offer on show as "Offered".
 ]]
@@ -16,11 +19,31 @@ local OfferDialog = require("core/ui/dialogs/offerdialog")
 local ListingsTab = {}
 ListingsTab.__index = ListingsTab
 
-local SIDEBAR_WIDTH = 210
-local GAP = 4
-local FOOTER_HEIGHT = 66 -- Load More button + status line under the sidebar
+local FILTER_HEIGHT = 40
+local GAP = 6
+local CONTROL_HEIGHT = 28
+local TYPE_WIDTH = 260
+local SORT_WIDTH = 200
+local APPLY_WIDTH = 90
+local LOAD_MORE_WIDTH = 110
 local MESSAGE_COLOUR = 0xC9BEA4FF
 local SUBSCRIBER_ID = "pofTradingPost_listingsTab"
+
+local SORTS = {
+    { id = 1, label = "Newest" },
+    { id = 2, label = "Price: Low to High" },
+    { id = 3, label = "Price: High to Low" },
+    { id = 4, label = "Quantity: High to Low" },
+}
+
+local SORT_FUNCTIONS = {
+    [2] = function(a, b) return a:getPrice() < b:getPrice() end,
+    [3] = function(a, b) return a:getPrice() > b:getPrice() end,
+    [4] = function(a, b) return a:getQuantity() > b:getQuantity() end,
+}
+
+-- Last applied filter, kept between tab switches since the tab is rebuilt every time
+local lastApplied = { type = nil, sort = 1 }
 
 function ListingsTab.new(pageLayer, options)
     options = options or {}
@@ -32,26 +55,29 @@ function ListingsTab.new(pageLayer, options)
     self.height = options.height
     self.dialogParent = options.dialogParent
 
-    self.selectedType = nil
-    self.sidebarList = nil
+    -- What the table is showing (only changes on Apply)
+    self.appliedType = lastApplied.type
+    self.appliedSort = lastApplied.sort
+    self.shownListings = {}
+
     self.typeByID = {}
-    self.building = false
     self.offerDialog = nil
 
+    self:buildFilterBar()
     self:buildGrid()
-    self:buildFooter()
-    self:loadVariants()
 
+    -- Subscribe before loading, cached data fires its event straight away
     PofEvent.ListingsUpdated.Subscribe(SUBSCRIBER_ID, function(event)
         if event.type == "variants" then
-            self:buildSidebar()
+            self:updateTypeCombo()
+        elseif event.type == "variantLoaded" and event.variant == self.appliedType then
+            self:showApplied()
         end
 
-        self:refreshGrid(true)
-        self:updateFooter()
+        self:updateLoadMore()
     end)
 
-    -- Offer button state ("Offer" / "Offered") depends on offers too
+    -- Offer button state depends on offers too, same rows just redrawn
     PofEvent.OffersUpdated.Subscribe(SUBSCRIBER_ID, function()
         self:refreshGrid(true)
     end)
@@ -60,10 +86,19 @@ function ListingsTab.new(pageLayer, options)
     PofEvent.AuthChanged.Subscribe(SUBSCRIBER_ID, function(change)
         if change.ready then
             self:loadVariants()
+
+            if self.appliedType ~= nil then self:loadApplied() end
         else
             self:setMessage(change.text)
         end
     end)
+
+    self:loadVariants()
+
+    -- Put back what was showing before the tab switch (loadVariant uses its cache if it's fresh)
+    if self.appliedType ~= nil then
+        self:loadApplied()
+    end
 
     return self
 end
@@ -74,32 +109,148 @@ function ListingsTab:setMessage(text)
     end
 end
 
--- GET /listings/variants, the event then rebuilds the sidebar and loads the selected variant.
+-- GET /listings/variants, the event then fills the Type combo box.
 function ListingsTab:loadVariants()
     if not AuthHandler:isReady() then
         self:setMessage(AuthHandler:getStatusText())
         return
     end
 
-    self:setMessage("Loading...")
-
     ListingsHandler:loadVariants(function(ok, problem)
         if not ok then self:setMessage(problem) end
     end)
 end
 
--- GET /listings?variant=X (first page).
-function ListingsTab:loadSelected()
-    if self.selectedType == nil then
+function ListingsTab:buildFilterBar()
+    local y = math.floor((FILTER_HEIGHT - CONTROL_HEIGHT) / 2)
+    local x = 0
+
+    self.typeCombo = prettyui.ComboBox.new(self.pageLayer, {
+        x = x, y = y, width = TYPE_WIDTH, height = CONTROL_HEIGHT,
+        entries = {},
+        tooltip = "Animal type to show.",
+    })
+    x = x + TYPE_WIDTH + GAP
+
+    self.sortCombo = prettyui.ComboBox.new(self.pageLayer, {
+        x = x, y = y, width = SORT_WIDTH, height = CONTROL_HEIGHT,
+        entries = SORTS,
+        selectedID = self.appliedSort,
+        tooltip = "Sort the listings by.",
+    })
+    x = x + SORT_WIDTH + GAP
+
+    prettyui.SimpleButton.new(self.pageLayer, "Apply", function()
+        self:apply()
+    end, {
+        x = x, y = y, width = APPLY_WIDTH, height = CONTROL_HEIGHT,
+        tooltip = "Show listings for the selected type.",
+    })
+    x = x + APPLY_WIDTH + GAP
+
+    self.loadMoreButton = prettyui.SimpleButton.new(self.pageLayer, "Load More", function()
+        if self.appliedType == nil then return end
+
+        self:setMessage("Loading more...")
+
+        ListingsHandler:loadMore(self.appliedType, function(ok, problem)
+            self:setMessage(ok and "" or problem)
+        end)
+    end, {
+        x = x, y = y, width = LOAD_MORE_WIDTH, height = CONTROL_HEIGHT,
+        disabled = true,
+        tooltip = "Load the next 200 listings of this type.",
+    })
+    x = x + LOAD_MORE_WIDTH + GAP * 2
+
+    self.messageText = prettyui.Text.new(self.pageLayer, {
+        text = "",
+        x = x,
+        y = y,
+        width = self.width - x,
+        height = CONTROL_HEIGHT,
+        colour = MESSAGE_COLOUR,
+    })
+end
+
+-- Fills the Type combo box, keeping whatever the player had picked if it's still there.
+function ListingsTab:updateTypeCombo()
+    local variants = ListingsHandler:getVariants()
+    local pickedType = self:getPickedType() or self.appliedType
+    local selectedID = nil
+
+    self.typeByID = {}
+
+    local entries = {}
+
+    for i, entry in ipairs(variants) do
+        self.typeByID[i] = entry.variant
+        entries[i] = { label = formatStr("{} ({})", entry.variant, entry.count), id = i }
+
+        if entry.variant == pickedType then selectedID = i end
+    end
+
+    -- No "All Animals" on purpose, default to the first type
+    if selectedID == nil and #entries > 0 then selectedID = 1 end
+
+    self.typeCombo:SetEntries(entries, selectedID)
+
+    if #entries == 0 then
         self:setMessage("No listings yet.")
+    elseif self.appliedType == nil then
+        self:setMessage("Pick a type and press Apply.")
+    end
+end
+
+function ListingsTab:getPickedType()
+    local entryID = self.typeCombo and self.typeCombo:GetSelectedID()
+
+    return entryID and self.typeByID[entryID] or nil
+end
+
+-- Apply pressed, the only thing that changes which listings the table shows.
+function ListingsTab:apply()
+    local pickedType = self:getPickedType()
+
+    if pickedType == nil then
+        self:setMessage("Pick a type first.")
         return
     end
 
-    self:setMessage("Loading " .. self.selectedType .. "...")
+    self.appliedType = pickedType
+    self.appliedSort = self.sortCombo:GetSelectedID() or 1
 
-    ListingsHandler:loadVariant(self.selectedType, function(ok, problem)
+    lastApplied.type = self.appliedType
+    lastApplied.sort = self.appliedSort
+
+    self:loadApplied()
+end
+
+-- GET /listings?variant=X (first page). The "variantLoaded" event fills the table.
+function ListingsTab:loadApplied()
+    if not AuthHandler:isReady() then
+        self:setMessage(AuthHandler:getStatusText())
+        return
+    end
+
+    self:setMessage("Loading " .. self.appliedType .. "...")
+
+    ListingsHandler:loadVariant(self.appliedType, function(ok, problem)
         self:setMessage(ok and "" or problem)
     end)
+end
+
+-- Takes the applied type's listings, sorts them and puts them in the table.
+function ListingsTab:showApplied()
+    local listings = ListingsHandler:getVariantListings(self.appliedType)
+    local sortFunction = SORT_FUNCTIONS[self.appliedSort]
+
+    if sortFunction ~= nil then
+        table.sort(listings, sortFunction)
+    end
+
+    self.shownListings = listings
+    self:refreshGrid()
 end
 
 function ListingsTab:openOfferDialog(listing)
@@ -123,17 +274,48 @@ local function offerButtonState(listing)
 end
 
 function ListingsTab:buildGrid()
-    local rightX = SIDEBAR_WIDTH + GAP
+    local gridY = FILTER_HEIGHT + GAP
 
     self.grid = prettyui.Table.new(self.pageLayer, {
-        x = rightX,
-        y = 0,
-        width = self.width - rightX,
-        height = self.height,
+        x = 0,
+        y = gridY,
+        width = self.width,
+        height = self.height - gridY,
         rowHeight = 60,
         stretch = true,
-        emptyText = "No listings available.",
+        emptyText = "No listings to show. Pick a type and press Apply.",
         columns = {
+            { label = "", width = 70,
+                render = function(cell, row, cellWidth, cellHeight)
+                    local icon = row.icon
+
+                    if icon == nil then return end
+
+                    if icon.item ~= nil then
+                        local sprite = prettyui.Sprite.new(cell, -1, {
+                            x = math.floor((cellWidth - 36) / 2),
+                            y = math.floor((cellHeight - 32) / 2),
+                            width = 36,
+                            height = 32,
+                            tooltip = row.type,
+                        })
+
+                        sprite.root:SetAssociatedObject(icon.item)
+
+                        return sprite
+                    end
+
+                    if icon.sprite ~= nil then
+                        return prettyui.Sprite.new(cell, id.Sprite[icon.sprite], {
+                            x = math.floor((cellWidth - 36) / 2),
+                            y = math.floor((cellHeight - 32) / 2),
+                            width = 36,
+                            height = 32,
+                            tooltip = row.type,
+                        })
+                    end
+                end
+            },
             { key = "type", label = "Type", width = 200 },
             { key = "quantity", label = "Quantity", width = 70 },
             { key = "price", label = "Price (each)", width = 90 },
@@ -161,122 +343,26 @@ function ListingsTab:buildGrid()
     })
 end
 
--- Load More button + status line under the sidebar
-function ListingsTab:buildFooter()
-    local footerY = self.height - FOOTER_HEIGHT
-
-    self.loadMoreButton = prettyui.SimpleButton.new(self.pageLayer, "Load More", function()
-        if self.selectedType == nil then return end
-
-        self:setMessage("Loading more...")
-
-        ListingsHandler:loadMore(self.selectedType, function(ok, problem)
-            self:setMessage(ok and "" or problem)
-        end)
-    end, {
-        x = 0, y = footerY + 4, width = SIDEBAR_WIDTH, height = 26,
-        disabled = true,
-        tooltip = "Load the next 200 listings of this type.",
-    })
-
-    self.messageText = prettyui.Text.new(self.pageLayer, {
-        text = "",
-        x = 0,
-        y = footerY + 34,
-        width = SIDEBAR_WIDTH,
-        height = 28,
-        colour = MESSAGE_COLOUR,
-    })
-end
-
-function ListingsTab:updateFooter()
+function ListingsTab:updateLoadMore()
     if self.loadMoreButton == nil then return end
 
-    local canLoadMore = self.selectedType ~= nil and ListingsHandler:hasMore(self.selectedType)
-        and not ListingsHandler:isLoading(self.selectedType)
+    local canLoadMore = self.appliedType ~= nil and ListingsHandler:hasMore(self.appliedType)
+        and not ListingsHandler:isLoading(self.appliedType)
 
     self.loadMoreButton:SetDisabled(not canLoadMore)
 end
 
+-- Redraws the rows we're already showing (sold out / cancelled ones drop off), never adds new ones.
 function ListingsTab:refreshGrid(keepScroll)
-    self.grid:SetRows(self:filteredListings(), keepScroll == true)
-end
+    local rows = {}
 
-function ListingsTab:filteredListings()
-    local out = {}
-    if self.selectedType == nil then return out end
-
-    for _, listing in ipairs(ListingsHandler:getVariantListings(self.selectedType)) do
-        out[#out + 1] = listing:toRow()
+    for _, listing in ipairs(self.shownListings) do
+        if listing:isActive() and ListingsHandler:getListingById(listing.id) ~= nil then
+            rows[#rows + 1] = listing:toRow()
+        end
     end
 
-    return out
-end
-
-function ListingsTab:buildSidebar()
-    if self.sidebarList ~= nil then
-        pcall(function() self.sidebarList:Destroy() end)
-    end
-    self.sidebarList = nil
-
-    local variants = ListingsHandler:getVariants()
-    local seen = {}
-
-    for _, entry in ipairs(variants) do seen[entry.variant] = true end
-
-    local previousType = self.selectedType
-
-    if self.selectedType == nil or not seen[self.selectedType] then
-        self.selectedType = variants[1] and variants[1].variant or nil
-    end
-
-    self.typeByID = {}
-
-    local entries = {}
-
-    for i, entry in ipairs(variants) do
-        self.typeByID[i] = entry.variant
-        entries[i] = {
-            label = formatStr("{} ({})", entry.variant, entry.count),
-            id = i,
-            selected = (entry.variant == self.selectedType),
-        }
-    end
-
-    if #entries > 0 then
-        self.building = true
-
-        self.sidebarList = prettyui.List.new(self.pageLayer, {
-            x = 0,
-            y = 0,
-            width = SIDEBAR_WIDTH,
-            height = self.height - FOOTER_HEIGHT,
-            entries = entries,
-            maxSelected = 1,
-            onChange = function(_, entryID, selected)
-                if self.building then return end
-
-                if not selected then return end
-
-                local typeName = self.typeByID[entryID]
-                if typeName == nil or typeName == self.selectedType then return end
-
-                self.selectedType = typeName
-                self:refreshGrid()
-                self:updateFooter()
-                self:loadSelected()
-            end,
-        })
-
-        self.building = false
-    end
-
-    -- Always reload the selected type when the sidebar is rebuilt (tab opened / reconnected)
-    if self.selectedType ~= nil or previousType ~= nil then
-        self:loadSelected()
-    else
-        self:setMessage("No listings yet.")
-    end
+    self.grid:SetRows(rows, keepScroll == true)
 end
 
 function ListingsTab:destroy()
@@ -287,6 +373,16 @@ function ListingsTab:destroy()
     if self.offerDialog ~= nil then
         self.offerDialog:destroy()
         self.offerDialog = nil
+    end
+
+    if self.typeCombo ~= nil then
+        pcall(function() self.typeCombo:Destroy() end)
+        self.typeCombo = nil
+    end
+
+    if self.sortCombo ~= nil then
+        pcall(function() self.sortCombo:Destroy() end)
+        self.sortCombo = nil
     end
 end
 

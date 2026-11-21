@@ -15,6 +15,7 @@ function SettingsUI.init()
 
         local parent = event.component
         local view = prettyui.SimpleView.new(parent, {
+            categoryID = "auto",
             width = parent.width,
             height = parent.height
         })

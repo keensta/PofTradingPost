@@ -27,10 +27,11 @@ local function addFormRow(window, label, addControl)
     return addControl({ inline = true, width = FIELD_WIDTH, height = ROW_HEIGHT })
 end
 
-local function traitEntries(slotIndex)
+-- Only the traits this species can have in this slot.
+local function traitEntries(speciesName, slotIndex)
     local entries = { { label = NO_TRAIT, id = 0 } }
 
-    for i, traitName in ipairs(AnimalTraits.getDropdownOptions(slotIndex)) do
+    for i, traitName in ipairs(AnimalTraits.getOptions(speciesName, slotIndex)) do
         entries[#entries + 1] = { label = traitName, id = i }
     end
 
@@ -77,7 +78,7 @@ local function initialValues(listing)
     local traits = {}
 
     for slot = 1, 3 do
-        traits[slot] = indexOf(AnimalTraits.getDropdownOptions(slot), animal.traits[slot]) or 0
+        traits[slot] = indexOf(AnimalTraits.getOptions(speciesNames[species], slot), animal.traits[slot]) or 0
     end
 
     return {
@@ -115,6 +116,7 @@ function ListingDialog:build(parent)
     local values = initialValues(self.listing)
 
     self.dialog = prettyui.Dialog.new(parent, {
+        categoryID = "auto",
         title = isEdit and "Edit Listing" or "Create Listing",
         width = DIALOG_WIDTH,
         height = isEdit and EDIT_DIALOG_HEIGHT or DIALOG_HEIGHT,
@@ -126,6 +128,15 @@ function ListingDialog:build(parent)
                 opts.onChange = function(_, _, label)
                     if fields.variant ~= nil then
                         fields.variant:SetEntries(variantEntries(label), 1)
+                    end
+
+                    -- Traits depend on the species, so rebuild the lists and clear any pick that may not fit.
+                    if fields.traits ~= nil then
+                        for slot = 1, 3 do
+                            if fields.traits[slot] ~= nil then
+                                fields.traits[slot]:SetEntries(traitEntries(label, slot), 0)
+                            end
+                        end
                     end
                 end
                 return window:AddComboBox(opts)
@@ -147,7 +158,7 @@ function ListingDialog:build(parent)
 
             for slot = 1, 3 do
                 fields.traits[slot] = addFormRow(window, "Trait " .. slot, function(opts)
-                    opts.entries = traitEntries(slot)
+                    opts.entries = traitEntries(values.speciesName, slot)
                     opts.selected = values.traits[slot]
                     return window:AddComboBox(opts)
                 end)
@@ -263,7 +274,7 @@ function ListingDialog:readForm()
 
         if traitName ~= nil and traitName ~= NO_TRAIT then
             if not animal:setTrait(slot, traitName) then
-                return nil, traitName .. " can't go in trait slot " .. slot .. "."
+                return nil, traitName .. " can't go in trait slot " .. slot .. " for " .. species .. "."
             end
         end
     end

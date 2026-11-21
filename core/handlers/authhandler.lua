@@ -9,12 +9,16 @@ local API = require("core/data/api")
     Gets the player connected to the API.
 
     Once PlayerData knows who you are (PlayerReady Event fired in player.lua):
-    - No saved secret key - POST /auth/register with the tracking ID. If the server has never seen that
-      tracking ID it creates the player and hands back a new key, which we save. This is how every
-      player gets their key the first time they use the plugin.
+    - No saved secret key - POST /auth/register with just the display name. The server creates a new player
+      and hands back a new key, which we save. This is how every player gets their key the first time they use the plugin.
 
-      409 means the tracking ID is already registered (example: a new PC, formatted pc, PDB gets wiped etc), players can enter 
-      the key from there other device or contact myself to help reset it due to it being hashed on the server I can't pass them it. 
+      The tracking ID is NEVER sent to the server, it's only used locally to keep each account's settings apart
+      (core/data/settings.lua). So the secret key is the only thing that ties you to your listings, on a new PC
+      (formatted pc, PDB gets wiped etc) the player has to enter the key from their other device in Settings,
+      otherwise they'd just be registered as a brand new player.
+
+      Might add a potental admin plugin to use personally to help recover listings or remove listings that a lost player owned
+      though this might be useless if we just make the Database clear old listings after a set time? We shall see. 
 
       Player table is checked by a automatic routiune every couple of days and existing players not seen for over 4 months are wiped. 
 
@@ -35,7 +39,6 @@ AuthHandler.Status = {
     WAITING = "waiting",       
     CONNECTING = "connecting",
     CONNECTED = "connected",
-    NEEDS_KEY = "needsKey",
     BAD_KEY = "badKey",     
     OFFLINE = "offline",
     NO_PERMISSION = "noPermission",
@@ -45,7 +48,6 @@ local STATUS_TEXT = {
     waiting = "Waiting for your player details...",
     connecting = "Connecting to the Trading Post...",
     connected = "Connected to the Trading Post.",
-    needsKey = "This account is already registered. Enter the secret key from your other device below.",
     badKey = "Your secret key wasn't accepted. Enter the right one below.",
     offline = "Can't reach the Trading Post server, will try again shortly.",
     noPermission = "POF Trading Post needs the tracking and HTTP permissions enabled.",
@@ -53,7 +55,7 @@ local STATUS_TEXT = {
 
 local STATUS_COLOURS = {
     connected = 0x5FD35FFF,  -- green
-    needsKey = 0xFFA040FF,   -- orange
+    badKey = 0xFFA040FF,     -- orange
     waiting = 0x5AA9FFFF,    -- blue
     connecting = 0x5AA9FFFF, -- blue
 }
@@ -135,9 +137,9 @@ function AuthHandler:connect(onDone)
     end
 end
 
--- First time on this tracking ID the server makes the player and gives their key.
+-- No saved key, the server makes a new player and gives us their key.
 function AuthHandler:register(onDone)
-    API.register(PlayerData.getTrackingId(), PlayerData.getName(), function(ok, data, code)
+    API.register(PlayerData.getName(), function(ok, data)
         self.connecting = false
 
         if ok and data.secretKey ~= nil then
@@ -145,9 +147,6 @@ function AuthHandler:register(onDone)
             Settings.set("keyRegistered", true)
             setStatus(self.Status.CONNECTED)
             onDone(true)
-        elseif code == 409 then
-            setStatus(self.Status.NEEDS_KEY)
-            onDone(false, STATUS_TEXT.needsKey)
         else
             setStatus(self.Status.OFFLINE, data)
             onDone(false, data)
@@ -163,29 +162,15 @@ function AuthHandler:startSession(onDone)
             setStatus(self.Status.CONNECTED)
             onDone(true)
         elseif code == 401 then
-            self:registerAfterBadKey(onDone)
-        else
+            --[[ 
+                Don't register again here, that would make a brand new player and lose their listings.
+                The player either enters the right key or uses Clear Local Data to start fresh.
+            ]]
             self.connecting = false
-            setStatus(self.Status.OFFLINE, data)
-            onDone(false, data)
-        end
-    end)
-end
-
-function AuthHandler:registerAfterBadKey(onDone)
-    API.register(PlayerData.getTrackingId(), PlayerData.getName(), function(ok, data, code)
-        self.connecting = false
-
-        if ok and data.secretKey ~= nil then
-            Settings.set("previousSecretKey", Settings.get("secretKey"))
-            Settings.set("secretKey", data.secretKey)
-            Settings.set("keyRegistered", true)
-            setStatus(self.Status.CONNECTED)
-            onDone(true)
-        elseif code == 409 then
             setStatus(self.Status.BAD_KEY)
             onDone(false, STATUS_TEXT.badKey)
         else
+            self.connecting = false
             setStatus(self.Status.OFFLINE, data)
             onDone(false, data)
         end

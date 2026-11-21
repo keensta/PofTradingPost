@@ -1,180 +1,164 @@
 local AnimalTraits = {}
 
-AnimalTraits.Slot1 = {
-    "Baroo",
-    "Baroo Baroo",
-    "Baroo?",
-    "Big Boned",
-    "Chaotic",
-    "Chief",
-    "Chocolatey Goodness",
-    "Constipated",
-    "Enigmatic",
-    "Fearless",
-    "Frost Breath",
-    "Fussy Eater",
-    "Genetic Inferiority",
-    "Genetic Mutation",
-    "Giver",
-    "Glorious",
-    "Handsome",
-    "Hyperactive",
-    "Incy",
-    "Jovial",
-    "Joyful",
-    "Lawful",
-    "Loyal",
-    "Lucky",
-    "Neutral",
-    "Nightmare",
-    "Nuclear",
-    "Old at Heart",
-    "Owsla",
-    "Plain",
-    "Poisonous Breath",
-    "Producer",
-    "Regular",
-    "Robust",
-    "Shock Breath",
-    "Sickly",
-    "Slowpoke",
-    "Sparkling",
-    "Stingy",
-    "Strawberry",
-    "Stressed",
-    "Studly",
-    "Sullen",
-    "Surly",
-    "Taker",
-    "Touch of Vanilla",
-    "Unstable",
-    "Virile",
-    "Whimsical",
-    "Wincy",
-    "Young at Heart"
+local ALL = nil 
+
+local YAK = { "Yak" }
+local CHICKEN = { "Chicken" }
+local RABBIT = { "Rabbit" }
+local COW = { "Cow" }
+local CHINCHOMPA = { "Chinchompa" }
+local SPIDER = { "Spider" }
+local DRAGON = { "Dragon" }
+
+
+--[[
+    Sheep and Zygomite share traits with ROOT Animals so 
+    have been grouped into that same list to apply them traits below.
+]]
+local ROOT_ANIMALS = {
+    "Sheep",
+    "Zygomite",
+    "Frog",
+    "Salamander",
+    "Jadinko",
+    "Varanusaur",
+    "Arcane Apoterrasaur",
+    "Brutish Dinosaur",
+    "Scimitops",
+    "Bagrada Rex",
+    "Spicati Apoterrasaur",
+    "Asciatops",
+    "Corbicule Rex",
+    "Oculi Apoterrasaur",
+    "Malletops",
+    "Pavosaurus Rex",
 }
 
-AnimalTraits.Slot2 = {
-    "Baroo",
-    "Baroo Baroo",
-    "Baroo?",
-    "Big Boned",
-    "Chaotic",
-    "Charmed",
-    "Chatty",
-    "Chief",
-    "Chocolatey Goodness",
-    "Enigmatic",
-    "Evil",
-    "Fearless",
-    "Frost Breath",
-    "Genetic Instability",
-    "Genetic Mutation",
-    "Genius",
-    "Giver",
-    "Glistening",
-    "Glorious",
-    "Good",
-    "Good Breeding",
-    "Handsome",
-    "Hyperactive",
-    "Immune",
-    "Incy",
-    "Insane",
-    "Jovial",
-    "Joyful",
-    "Lawful",
-    "Loyal",
-    "Lucky",
-    "Mysterious",
-    "Neutral",
-    "Nightmare",
-    "Nuclear",
-    "Owsla",
-    "Perfected",
-    "Poisonous Breath",
-    "Producer",
-    "Ravensworn",
-    "Robust",
-    "Shock Breath",
-    "Smelly",
-    "Sparkling",
-    "Strong Genes",
-    "Studly",
-    "Touch of Vanilla",
-    "Unstable",
-    "Virile",
-    "Whimsical",
-    "Wincy"
+local S1, S2, S3 = { 1 }, { 2 }, { 3 }
+local S12, S23, S123 = { 1, 2 }, { 2, 3 }, { 1, 2, 3 }
+
+-- { trait, slots, species } in alphabetical order, so dropdowns come out sorted.
+local RULES = {
+    { "Baroo",               S123, YAK },
+    { "Baroo Baroo",         S123, YAK },
+    { "Baroo?",              S123, YAK },
+    { "Big Boned",           S12, ALL },
+    { "Butterface",          S3, ALL },
+    { "Chaotic",             S123, CHICKEN },
+    { "Charmed",             S23, ALL },
+    { "Chatty",              S2, ALL },
+    { "Chief",               S123, RABBIT },
+    { "Chocolatey Goodness", S123, COW },
+    { "Constipated",         S1, ALL },
+    { "Curvy",               S3, ALL },
+    { "Enigmatic",           S123, ROOT_ANIMALS },
+    { "Evil",                S2, ALL },
+    { "Exalted",             S3, ALL },
+    { "Fearless",            S123, RABBIT },
+    { "Fortunate",           S3, ALL },
+    { "Freak of Nature",     S3, ALL },
+    { "Frost Breath",        S123, DRAGON },
+    { "Fussy Eater",         S1, ALL },
+    { "Genetic Inferiority", S1, ALL },
+    { "Genetic Instability", S23, ALL },
+    { "Genetic Mutation",    S123, ALL },
+    { "Genius",              S2, ALL },
+    { "Giver",               S123, ALL },
+    { "Glistening",          S23, ALL },
+    { "Glorious",            S123, CHINCHOMPA },
+    { "Golden Gift",         S3, ALL },
+    { "Good",                S2, ALL },
+    { "Good Breeding",       S23, ALL },
+    { "Handsome",            S12, ALL },
+    { "Hyperactive",         S12, ALL },
+    { "Immune",              S23, ALL },
+    { "Incy",                S123, SPIDER },
+    { "Insane",              S2, ALL },
+    { "Jovial",              S12, ALL },
+    { "Joyful",              S123, ALL },
+    { "Lawful",              S123, CHICKEN },
+    { "Limited Efficiency",  S3, ALL },
+    { "Lithe",               S3, ALL },
+    { "Loyal",               S123, ROOT_ANIMALS },
+    { "Lucky",               S123, ALL },
+    { "Mysterious",          S23, ALL },
+    { "Neutral",             S123, CHICKEN },
+    { "Nice but Dim",        S3, ALL },
+    { "Nightmare",           S123, SPIDER },
+    { "Nuclear",             S123, CHINCHOMPA },
+    { "Old at Heart",        S1, ALL },
+    { "Owsla",               S123, RABBIT },
+    { "Perfected",           S23, ALL },
+    { "Plain",               S1, ALL },
+    { "Poisonous Breath",    S123, DRAGON },
+    { "Prize Specimen",      S3, ALL },
+    { "Producer",            S123, ALL },
+    { "Radiant",             S3, ALL },
+    { "Ravensworn",          S2, ALL },
+    { "Regular",             S1, ALL },
+    { "Robust",              S12, ALL },
+    { "Shock Breath",        S123, DRAGON },
+    { "Sickly",              S1, ALL },
+    { "Slowpoke",            S1, ALL },
+    { "Smelly",              S2, ALL },
+    { "Sparkling",           S123, ALL },
+    { "Stingy",              S1, ALL },
+    { "Strawberry",          S123, COW },
+    { "Stressed",            S1, ALL },
+    { "Strong Genes",        S23, ALL },
+    { "Studly",              S123, ALL },
+    { "Sullen",              S1, ALL },
+    { "Surly",               S1, ALL },
+    { "Taker",               S1, ALL },
+    { "Touch of Vanilla",    S123, COW },
+    { "Unlucky for Some",    S3, ALL },
+    { "Unstable",            S123, CHINCHOMPA },
+    { "Virile",              S12, ALL },
+    { "Whimsical",           S123, ROOT_ANIMALS },
+    { "Wincy",               S123, SPIDER },
+    { "Young at Heart",      S1, ALL },
 }
 
-AnimalTraits.Slot3 = {
-    "Baroo",
-    "Baroo Baroo",
-    "Baroo?",
-    "Butterface",
-    "Chaotic",
-    "Charmed",
-    "Chief",
-    "Chocolatey Goodness",
-    "Curvy",
-    "Enigmatic",
-    "Exalted",
-    "Fearless",
-    "Fortunate",
-    "Freak of Nature",
-    "Frost Breath",
-    "Genetic Instability",
-    "Genetic Mutation",
-    "Giver",
-    "Glistening",
-    "Glorious",
-    "Golden Gift",
-    "Good Breeding",
-    "Immune",
-    "Incy",
-    "Joyful",
-    "Lawful",
-    "Limited Efficiency",
-    "Lithe",
-    "Loyal",
-    "Lucky",
-    "Mysterious",
-    "Neutral",
-    "Nice but Dim",
-    "Nightmare",
-    "Nuclear",
-    "Owsla",
-    "Perfected",
-    "Poisonous Breath",
-    "Prize Specimen",
-    "Producer",
-    "Radiant",
-    "Shock Breath",
-    "Sparkling",
-    "Strong Genes",
-    "Studly",
-    "Touch of Vanilla",
-    "Unlucky for Some",
-    "Unstable",
-    "Whimsical",
-    "Wincy"
-}
+local function contains(list, value)
+    for _, item in ipairs(list) do
+        if item == value then return true end
+    end
 
-
-function AnimalTraits.getDropdownOptions(slotIndex)
-    if slotIndex == 1 then return AnimalTraits.Slot1 end
-    if slotIndex == 2 then return AnimalTraits.Slot2 end
-    if slotIndex == 3 then return AnimalTraits.Slot3 end
-    return {}
+    return false
 end
 
-function AnimalTraits.isValid(traitName, slotIndex)
-    local options = AnimalTraits.getDropdownOptions(slotIndex)
+local function allows(rule, speciesName, slotIndex)
+    if not contains(rule[2], slotIndex) then return false end
 
-    for _, validTrait in ipairs(options) do
-        if validTrait == traitName then
-            return true
+    return rule[3] == nil or contains(rule[3], speciesName)
+end
+
+local optionCache = {}
+
+-- Trait names a species can have in a slot (1-3), alphabetical. Cached, don't edit the returned table.
+function AnimalTraits.getOptions(speciesName, slotIndex)
+    local key = tostring(speciesName) .. ":" .. tostring(slotIndex)
+    local options = optionCache[key]
+
+    if options ~= nil then return options end
+
+    options = {}
+
+    for _, rule in ipairs(RULES) do
+        if allows(rule, speciesName, slotIndex) then
+            options[#options + 1] = rule[1]
+        end
+    end
+
+    optionCache[key] = options
+
+    return options
+end
+
+function AnimalTraits.isValid(traitName, slotIndex, speciesName)
+    for _, rule in ipairs(RULES) do
+        if rule[1] == traitName then
+            return allows(rule, speciesName, slotIndex)
         end
     end
 

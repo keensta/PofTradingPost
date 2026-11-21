@@ -56,6 +56,7 @@ function OfferDialog:build(parent)
     local askQuantity = listing:getQuantity() > 1
 
     self.dialog = prettyui.Dialog.new(parent, {
+        categoryID = "auto",
         title = "Make Offer",
         width = DIALOG_WIDTH,
         height = askQuantity and QUANTITY_DIALOG_HEIGHT or DIALOG_HEIGHT,
