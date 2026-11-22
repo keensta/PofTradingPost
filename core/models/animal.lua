@@ -1,4 +1,5 @@
 local AnimalTraits = require("core/models/animaltraits")
+local AnimalSpecies = require("core/models/animalspecies")
 
 local Animal = {}
 Animal.__index = Animal
@@ -193,6 +194,7 @@ function Animal:toRow()
         trait2 = self.traits[2] or "-",
         trait3 = self.traits[3] or "-",
         animal = self,
+        icon = AnimalSpecies.getIcon(self.variant)
     }
 end
 
