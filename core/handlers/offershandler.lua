@@ -33,6 +33,7 @@ local OffersHandler = {
     nameRequests = {},
     nameFailed = {},
     refreshing = false,
+    loaded = false, -- Sync uses it to skip players with nothing
     ready = false,
 }
 
@@ -51,6 +52,7 @@ function OffersHandler:init()
     self.busy = {}
     self.nameRequests = {}
     self.nameFailed = {}
+    self.loaded = false
 
     PofEvent.ListingsUpdated.Subscribe(SUBSCRIBER_ID, function(event)
         self:onListingsUpdated(event)
@@ -73,6 +75,7 @@ function OffersHandler:refresh(onDone)
         -- Listings first so offers can look them up when the event fires
         ListingsHandler:storeListings(data.listings)
         self:storeOffers(data.offers)
+        self.loaded = true
 
         finish(onDone, true)
     end)

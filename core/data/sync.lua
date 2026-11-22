@@ -13,18 +13,27 @@ local OffersHandler = require("core/handlers/offershandler")
 
     If we're not connected to the API yet (server was down), each refresh retries the connection instead.
 
+    Refresh button (TradingPostUI) - calls Sync.buttonRefresh, only allowed once every BUTTON_REFRESH seconds.
+    buttonTick has its own counter so it isn't wiped when ticks resets on a normal refresh.
+
+    If the player has no listings and no offers (so no trades either) we skip GET /offers, there's nothing for them.
+
     Uses the ServerLogic tick (every 0.6 seconds) to count time, the client API has no timers.
 ]]
+
+local REFRESH_MINUTES = 3
+local BUTTON_REFRESH = 2
+
+local SECONDS_PER_TICK = 0.6
+local REFRESH_TICKS = math.floor(REFRESH_MINUTES * 60 / SECONDS_PER_TICK)
+local BUTTON_REFRESH_TICKS = math.ceil(BUTTON_REFRESH * 60 / SECONDS_PER_TICK)
 
 local Sync = {
     running = false,
     ticks = 0,
+    buttonTick = BUTTON_REFRESH_TICKS, -- usable straight away
+    onButtonReady = nil, -- set by TradingPostUI to re-enable the Refresh button
 }
-
-local REFRESH_MINUTES = 3
-
-local SECONDS_PER_TICK = 0.6
-local REFRESH_TICKS = math.floor(REFRESH_MINUTES * 60 / SECONDS_PER_TICK)
 
 local SUBSCRIBER_ID = "pofTradingPost_sync"
 
@@ -34,10 +43,13 @@ function Sync.init()
         Sync.onTick()
     end)
 
-    -- Connected while the window was open (e.g. first ever start), fetch now rather than in 10 minutes
+    -- Connected while the window was open (e.g. first ever start), fetch now
     PofEvent.AuthChanged.Subscribe(SUBSCRIBER_ID, function(change)
-        if change.ready and Sync.running then
-            Sync.refreshNow()
+        if change.ready then
+            -- Could be a different key, don't trust "has nothing" from the old one
+            OffersHandler.loaded = false
+
+            if Sync.running then Sync.refreshNow() end
         end
     end)
 end
@@ -47,9 +59,30 @@ function Sync.onTick()
 
     Sync.ticks = Sync.ticks + 1
 
+    if Sync.buttonTick < BUTTON_REFRESH_TICKS then
+        Sync.buttonTick = Sync.buttonTick + 1
+
+        if Sync.buttonTick >= BUTTON_REFRESH_TICKS and Sync.onButtonReady ~= nil then
+            Sync.onButtonReady()
+        end
+    end
+
     if Sync.ticks >= REFRESH_TICKS then
         Sync.refreshNow()
     end
+end
+
+function Sync.canButtonRefresh()
+    return Sync.buttonTick >= BUTTON_REFRESH_TICKS
+end
+
+function Sync.buttonRefresh()
+    if not Sync.canButtonRefresh() then return false end
+
+    Sync.buttonTick = 0
+    Sync.refreshNow()
+
+    return true
 end
 
 function Sync.refreshNow()
@@ -63,7 +96,15 @@ function Sync.refreshNow()
         return
     end
 
-    OffersHandler:refresh()
+    -- /listings/mine is only fetched once per connection, after that this is instant
+    ListingsHandler:loadMyListings(function(ok)
+        local hasNothing = ok and OffersHandler.loaded and #OffersHandler.offers == 0
+            and #ListingsHandler:getPlayerListings() == 0
+
+        if hasNothing then return end
+
+        OffersHandler:refresh()
+    end)
 end
 
 -- Window opened

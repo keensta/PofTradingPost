@@ -240,6 +240,20 @@ function ListingsTab:loadApplied()
     end)
 end
 
+--[[ Refresh button (TradingPostUI). Same as Apply on what's already showing, but skips the cache.
+function ListingsTab:refresh()
+    self:loadVariants()
+
+    if self.appliedType == nil or not AuthHandler:isReady() then return end
+
+    self:setMessage("Loading " .. self.appliedType .. "...")
+
+    ListingsHandler:loadVariant(self.appliedType, function(ok, problem)
+        self:setMessage(ok and "" or problem)
+    end, true)
+end
+]]
+
 -- Takes the applied type's listings, sorts them and puts them in the table.
 function ListingsTab:showApplied()
     local listings = ListingsHandler:getVariantListings(self.appliedType)

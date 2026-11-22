@@ -10,7 +10,12 @@ local TradingPostUI = {
     activeTabValue = "",
     activeWindow = nil,
     tabs = nil,
+    refreshButton = nil,
 }
+
+local REFRESH_WIDTH = 90
+local REFRESH_HEIGHT = 28
+local REFRESH_Y = 6
 
 local TAB_DEFS = {
     { text = "Listings", value = "listings", class = ListingsTab, tooltip = "Every player's listings, make offers here." },
@@ -80,10 +85,43 @@ local function buildTab(_, _, value, page)
     buildTabFor(page, value)
 end
 
+-- Offers via Sync (skipped if the player has nothing), plus the visible tab if it has its own refresh (Listings)
+local function onRefreshPressed()
+    if not Sync.buttonRefresh() then return end
+
+    local tabObject = TradingPostUI.activeTabObject
+
+    if tabObject ~= nil and tabObject.refresh ~= nil then
+        tabObject:refresh()
+    end
+
+    TradingPostUI.refreshButton:SetDisabled(true)
+end
+
+-- Sits in line with the tabs on the far right, created after the tabs so it's drawn on top
+local function buildRefreshButton(content)
+    TradingPostUI.refreshButton = prettyui.SimpleButton.new(content, "Refresh", onRefreshPressed, {
+        x = content.width - REFRESH_WIDTH,
+        y = REFRESH_Y,
+        width = REFRESH_WIDTH,
+        height = REFRESH_HEIGHT,
+        disabled = not Sync.canButtonRefresh(),
+        tooltip = "Refresh listings and offers now.",
+    })
+
+    Sync.onButtonReady = function()
+        if TradingPostUI.refreshButton ~= nil then
+            TradingPostUI.refreshButton:SetDisabled(false)
+        end
+    end
+end
+
 local function onWindowClosed()
     local tabObject = TradingPostUI.activeTabObject
 
     Sync.stop()
+    Sync.onButtonReady = nil
+    TradingPostUI.refreshButton = nil
 
     if tabObject ~= nil and tabObject.destroy ~= nil then
         pcall(function() tabObject:destroy() end)
@@ -128,6 +166,8 @@ function TradingPostUI.createWindow(parent, onClose)
     local tabs = window:AddTabs(tabList, { height = content.height - 40, onChange = buildTab })
 
     TradingPostUI.tabs = tabs
+
+    buildRefreshButton(content)
 
     local activeTabIndex = tabs:GetActiveIndex()
     buildTabFor(tabs:GetPage(activeTabIndex), TAB_DEFS[activeTabIndex].value)
