@@ -51,7 +51,9 @@ function ManageTab.new(pageLayer, options)
     end)
 
     -- Pending offer counts live in the grid
-    PofEvent.OffersUpdated.Subscribe(SUBSCRIBER_ID, function()
+    PofEvent.OffersUpdated.Subscribe(SUBSCRIBER_ID, function(event)
+        if event.type == "nameLoaded" or event.type == "busy" then return end
+
         self:refreshGrid(true)
     end)
 

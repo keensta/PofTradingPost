@@ -78,7 +78,9 @@ function ListingsTab.new(pageLayer, options)
     end)
 
     -- Offer button state depends on offers too, same rows just redrawn
-    PofEvent.OffersUpdated.Subscribe(SUBSCRIBER_ID, function()
+    PofEvent.OffersUpdated.Subscribe(SUBSCRIBER_ID, function(event)
+        if event.type == "nameLoaded" or event.type == "busy" then return end
+
         self:refreshGrid(true)
     end)
 
@@ -159,7 +161,7 @@ function ListingsTab:buildFilterBar()
     end, {
         x = x, y = y, width = LOAD_MORE_WIDTH, height = CONTROL_HEIGHT,
         disabled = true,
-        tooltip = "Load the next 200 listings of this type.",
+        tooltip = "Load the next 2000 listings of this type.",
     })
     x = x + LOAD_MORE_WIDTH + GAP * 2
 
