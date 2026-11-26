@@ -16,6 +16,9 @@ local OffersHandler = require("core/handlers/offershandler")
     Refresh button (TradingPostUI) - calls Sync.buttonRefresh, only allowed once every BUTTON_REFRESH seconds.
     buttonTick has its own counter so it isn't wiped when ticks resets on a normal refresh.
 
+    Countdown (TradingPostUI) - Sync.getMinutesLeft gives whole minutes until the next refresh (rounded up),
+    onCountdownChanged is called whenever that number changes so the label isn't updated every tick.
+
     If the player has no listings and no offers (so no trades either) we skip GET /offers, there's nothing for them.
 
     Uses the ServerLogic tick (every 0.6 seconds) to count time, the client API has no timers.
@@ -31,8 +34,10 @@ local BUTTON_REFRESH_TICKS = math.ceil(BUTTON_REFRESH * 60 / SECONDS_PER_TICK)
 local Sync = {
     running = false,
     ticks = 0,
-    buttonTick = BUTTON_REFRESH_TICKS, -- usable straight away
+    buttonTick = BUTTON_REFRESH_TICKS, 
     onButtonReady = nil, -- set by TradingPostUI to re-enable the Refresh button
+    onCountdownChanged = nil, -- set by TradingPostUI to update the "Next sync" label
+    lastMinutesLeft = nil,
 }
 
 local SUBSCRIBER_ID = "pofTradingPost_sync"
@@ -70,6 +75,23 @@ function Sync.onTick()
     if Sync.ticks >= REFRESH_TICKS then
         Sync.refreshNow()
     end
+
+    local minutesLeft = Sync.getMinutesLeft()
+
+    if minutesLeft ~= Sync.lastMinutesLeft then
+        Sync.lastMinutesLeft = minutesLeft
+
+        if Sync.onCountdownChanged ~= nil then
+            Sync.onCountdownChanged(minutesLeft)
+        end
+    end
+end
+
+-- Whole minutes until the next refresh, rounded up so the last minute shows 1 not 0
+function Sync.getMinutesLeft()
+    local secondsLeft = (REFRESH_TICKS - Sync.ticks) * SECONDS_PER_TICK
+
+    return math.max(1, math.ceil(secondsLeft / 60))
 end
 
 function Sync.canButtonRefresh()
@@ -117,6 +139,7 @@ end
 function Sync.stop()
     Sync.running = false
     Sync.ticks = 0
+    Sync.lastMinutesLeft = nil
 end
 
 function Sync.shutdown()

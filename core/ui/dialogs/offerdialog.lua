@@ -3,7 +3,6 @@ local OffersHandler = require("core/handlers/offershandler")
 
 --[[
     Make Offer popup shown from the Listings tab.
-    Offers are made at the listing price. If the listing has more than 1 we ask how many they want.
 ]]
 
 local OfferDialog = {}
@@ -65,8 +64,22 @@ function OfferDialog:build(parent)
             addDetailRow(window, "Animal", animal.variant)
             addDetailRow(window, "Age", animal.age)
             addDetailRow(window, "Traits", traitsText(animal))
-            addDetailRow(window, "Price (each)", animal:getPrice())
+            --addDetailRow(window, "Price (each)", animal:getPrice())
+            window:AddText({ text = "Price", width = LABEL_WIDTH, height = 30 })
+            
+            fields.price = window:AddTextField({
+                inline = true,
+                width = FIELD_WIDTH,
+                height = 30,
+                text = listing:getPrice(),
+                onChange = function ()
+                    self:updateTotal()
+                end
+            })
+            
             addDetailRow(window, "Available", tostring(listing:getQuantity()))
+
+            
 
             if askQuantity then
                 window:AddText({ text = "Quantity", width = LABEL_WIDTH, height = 30 })
@@ -107,10 +120,23 @@ function OfferDialog:build(parent)
                 onClick = function()
                     if self.sending then return false end
 
+                    local price, quantity = self:getPrice(), self:getQuantity()
+
+                    if price == nil then
+                        fields.error.content = "Enter a valid price"
+                        return false
+                    end
+
+                    if quantity == nil or quantity < 1 or quantity > listing:getQuantity() then
+                        fields.error.content = "Enter a valid quantity"
+                        return false
+                    end
+
                     self.sending = true
                     fields.error.content = "Sending offer..."
 
-                    OffersHandler:newOffer(listing, self:getQuantity(), function(ok, problem)
+
+                    OffersHandler:newOffer(listing, quantity, price, function(ok, problem)
                         self.sending = false
 
                         if not self:isOpen() then return end
@@ -131,6 +157,15 @@ function OfferDialog:build(parent)
     self:updateTotal()
 end
 
+function OfferDialog:getPrice()
+    if self.fields.price == nil then return self.listing:getPrice() end
+
+    local price = math.tointeger(tonumber(self.fields.price:GetText()))
+    if price == nil or price < 1 then return nil end
+
+    return price
+end
+
 -- nil if the quantity box has something silly in it
 function OfferDialog:getQuantity()
     if self.fields.quantity == nil then return 1 end
@@ -140,17 +175,17 @@ end
 
 function OfferDialog:updateTotal()
     local total = self.fields.total
-
     if total == nil then return end
 
     local quantity = self:getQuantity()
+    local price = self:getPrice()
 
-    if quantity == nil or quantity < 1 then
+    if price == nil or quantity == nil or quantity < 1 then
         total.content = "-"
         return
     end
 
-    total.content = Animal.formatPrice(self.listing:getPrice() * quantity)
+    total.content = Animal.formatPrice(price * quantity)
 end
 
 function OfferDialog:isOpen()

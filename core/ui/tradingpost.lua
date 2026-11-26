@@ -11,11 +11,15 @@ local TradingPostUI = {
     activeWindow = nil,
     tabs = nil,
     refreshButton = nil,
+    countdownText = nil,
 }
 
 local REFRESH_WIDTH = 90
 local REFRESH_HEIGHT = 28
 local REFRESH_Y = 6
+local COUNTDOWN_WIDTH = 140
+local COUNTDOWN_GAP = 10
+local COUNTDOWN_COLOUR = 0xB8A98AFF
 
 local TAB_DEFS = {
     { text = "Listings", value = "listings", class = ListingsTab, tooltip = "Every player's listings, make offers here." },
@@ -116,12 +120,38 @@ local function buildRefreshButton(content)
     end
 end
 
+local function countdownLabel(minutesLeft)
+    return formatStr("Next sync in {} min", minutesLeft)
+end
+
+-- Sits just left of the Refresh button, right aligned so it hugs the button
+local function buildCountdown(content)
+    TradingPostUI.countdownText = prettyui.Text.new(content, {
+        text = countdownLabel(Sync.getMinutesLeft()),
+        x = content.width - REFRESH_WIDTH - COUNTDOWN_GAP - COUNTDOWN_WIDTH,
+        y = REFRESH_Y,
+        width = COUNTDOWN_WIDTH,
+        height = REFRESH_HEIGHT,
+        colour = COUNTDOWN_COLOUR,
+        alignHorizontal = ui.AlignMode.BOTTOMRIGHT,
+        tooltip = "Your offers and trades refresh automatically while the window is open.",
+    })
+
+    Sync.onCountdownChanged = function(minutesLeft)
+        if TradingPostUI.countdownText ~= nil then
+            TradingPostUI.countdownText.content = countdownLabel(minutesLeft)
+        end
+    end
+end
+
 local function onWindowClosed()
     local tabObject = TradingPostUI.activeTabObject
 
     Sync.stop()
     Sync.onButtonReady = nil
+    Sync.onCountdownChanged = nil
     TradingPostUI.refreshButton = nil
+    TradingPostUI.countdownText = nil
 
     if tabObject ~= nil and tabObject.destroy ~= nil then
         pcall(function() tabObject:destroy() end)
@@ -168,6 +198,7 @@ function TradingPostUI.createWindow(parent, onClose)
     TradingPostUI.tabs = tabs
 
     buildRefreshButton(content)
+    buildCountdown(content)
 
     local activeTabIndex = tabs:GetActiveIndex()
     buildTabFor(tabs:GetPage(activeTabIndex), TAB_DEFS[activeTabIndex].value)
