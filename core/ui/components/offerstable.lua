@@ -65,11 +65,16 @@ function OffersTable.new(parent, options)
     self:buildGrid(options)
     self:refresh()
 
-    PofEvent.OffersUpdated.Subscribe(self.subscriberId, function()
+    PofEvent.OffersUpdated.Subscribe(self.subscriberId, function(event)
+        if event.type == "nameLoaded" and self.mode ~= MODE_TRADES then return end
+        if event.type == "removed" then return end
+
         self:refresh(true)
     end)
 
-    PofEvent.ListingsUpdated.Subscribe(self.subscriberId, function()
+    PofEvent.ListingsUpdated.Subscribe(self.subscriberId, function(event)
+        if event.type == "variants" or event.type == "variantLoaded" or event.type == "stored" then return end
+
         self:refresh(true)
     end)
 

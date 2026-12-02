@@ -70,7 +70,7 @@ function SettingsUI.init()
                     keyField:SetText(result)
                     setStatus("New key saved. Your old key no longer works.")
                 else
-                    setStatus(result, ERROR_COLOUR)
+                    setStatus(result, AuthHandler.ERROR_COLOUR)
                 end
             end)
         end, { tooltip = "Makes a new key and stops the old one working. Use this if your key has been shared." })

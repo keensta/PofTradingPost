@@ -83,6 +83,7 @@ function ListingsHandler:init()
     PofEvent.AuthChanged.Subscribe(SUBSCRIBER_ID, function(change)
         if change.ready then
             self.myListingsLoaded = false
+            self.variantsLoadedAt = nil
         end
     end)
 end
@@ -119,6 +120,28 @@ function ListingsHandler:forgetListing(listingID)
     end
 end
 
+--[[
+    Apply switched to a different type. Forgets the old type's page and its listings, except the
+    player's own and any in keepIds (ones offers point at from OffersHandler:getListingIds()).
+]]
+function ListingsHandler:dropVariant(variant, keepIds)
+    local page = self.variantPages[variant]
+
+    if page == nil then return end
+
+    keepIds = keepIds or {}
+
+    for _, id in ipairs(page.ids) do
+        local listing = self.byId[id]
+
+        if listing ~= nil and not listing.isMine and not keepIds[id] then
+            self.byId[id] = nil
+        end
+    end
+
+    self.variantPages[variant] = nil
+end
+
 function ListingsHandler:getListingById(listingID)
     return self.byId[listingID]
 end
@@ -142,6 +165,7 @@ function ListingsHandler:loadVariants(onDone)
         if not ok then return finish(onDone, false, data) end
 
         self.variants = data.variants or {}
+        self.variantsLoadedAt = self.ticks
 
         fire("variants")
         finish(onDone, true)
@@ -190,6 +214,8 @@ local function loadVariantPage(self, variant, pageNumber, onDone)
 
     Api.getListings(variant, pageNumber, function(ok, data)
         page.loading = false
+
+        if self.variantPages[variant] ~= page then return end
 
         if not ok then return finish(onDone, false, data) end
 
@@ -289,6 +315,7 @@ function ListingsHandler:newListing(animal, onDone)
         if not ok then return finish(onDone, false, data) end
 
         local listing = self:storeListing(data.listing)
+        self.variantsLoadedAt = nil
 
         table.insert(self.myListingIds, 1, listing.id)
 
@@ -312,6 +339,7 @@ function ListingsHandler:updateListing(listingID, animal, onDone)
 
         local oldVariant = self.byId[listingID] and self.byId[listingID].animal.variant
         local listing = self:storeListing(data.listing)
+        self.variantsLoadedAt = nil
 
         if oldVariant ~= nil and oldVariant ~= listing.animal.variant and self.variantPages[oldVariant] then
             removeId(self.variantPages[oldVariant].ids, listing.id)
@@ -329,6 +357,7 @@ function ListingsHandler:cancelListing(listingID, onDone)
         local listing = self.byId[listingID]
 
         self:forgetListing(listingID)
+        self.variantsLoadedAt = nil
 
         fire("cancelled", listing, { listingID = listingID })
         finish(onDone, true)
@@ -342,6 +371,7 @@ end
 function ListingsHandler:applyListingChange(data)
     if data == nil then return end
 
+    self.variantsLoadedAt = nil
     fire("changed", self:storeListing(data))
 end
 
@@ -352,6 +382,7 @@ function ListingsHandler:removeClosedListing(listingID)
     if listing == nil then return end
 
     self:forgetListing(listingID)
+    self.variantsLoadedAt = nil
 
     fire("removed", listing, { listingID = listingID })
 end

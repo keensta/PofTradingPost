@@ -40,19 +40,19 @@ function ManageTab.new(pageLayer, options)
     self:loadListings()
 
     PofEvent.ListingsUpdated.Subscribe(SUBSCRIBER_ID, function(event)
-        self:showListings(true)
+        if event.type == "variants" or event.type == "variantLoaded" or event.type == "stored" then return end
 
-        -- Listing sold out, cancelled or closed while its offers popup was open
-        local listing = self.offersListingId and ListingsHandler:getListingById(self.offersListingId)
-
-        if self.offersListingId ~= nil and (listing == nil or not listing:isActive()) then
-            self:closeOffersDialog()
-        end
+        self:onListingsChanged()
     end)
 
     -- Pending offer counts live in the grid
     PofEvent.OffersUpdated.Subscribe(SUBSCRIBER_ID, function(event)
-        if event.type == "nameLoaded" or event.type == "busy" then return end
+        if event.type == "nameLoaded" or event.type == "busy" or event.type == "removed" then return end
+
+        if event.type == "loaded" then 
+            self:onListingsChanged()
+            return
+        end
 
         self:refreshGrid(true)
     end)
@@ -78,6 +78,16 @@ end
 -- Shows what ListingsHandler has, no request.
 function ManageTab:showListings(keepScroll)
     self:setListings(ListingsHandler:getPlayerListings(), keepScroll)
+end
+
+function ManageTab:onListingsChanged()
+    self:showListings(true)
+
+    local listing = self.offersListingId and ListingsHandler:getListingById(self.offersListingId)
+
+    if self.offersListingId ~= nil and (listing == nil or not listing:isActive()) then
+        self:closeOffersDialog()
+    end
 end
 
 --GET /listings/mine. The ListingsUpdated event redraws the grid when it arrives.

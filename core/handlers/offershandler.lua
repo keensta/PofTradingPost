@@ -23,7 +23,7 @@ local Api = require("core/data/api")
       The server does this, we re-fetch offers when a listing is updated.
     - Cancelled listings take their offers with them.
 
-    Offers are fetched by refresh when the Trading Post opens and every 10 minutes while it's open (core/data/sync.lua).
+    Offers are fetched by refresh when the Trading Post opens and every 3 minutes while it's open (core/data/sync.lua).
     All methods that talk to the API take an optional onDone(ok, problem).
 ]]
 
@@ -137,6 +137,14 @@ function OffersHandler:getOffersForListing(listingID)
     end
 
     return out
+end
+
+function OffersHandler:getListingIds()
+    local ids = {}
+
+    for _, offer in ipairs(self.offers) do ids[offer.listingId] = true end
+
+    return ids
 end
 
 function OffersHandler:getPendingCount(listingID)

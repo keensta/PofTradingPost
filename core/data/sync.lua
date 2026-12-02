@@ -13,7 +13,7 @@ local OffersHandler = require("core/handlers/offershandler")
 
     If we're not connected to the API yet (server was down), each refresh retries the connection instead.
 
-    Refresh button (TradingPostUI) - calls Sync.buttonRefresh, only allowed once every BUTTON_REFRESH seconds.
+    Refresh button (TradingPostUI) - calls Sync.buttonRefresh, only allowed once every BUTTON_REFRESH minutes.
     buttonTick has its own counter so it isn't wiped when ticks resets on a normal refresh.
 
     Countdown (TradingPostUI) - Sync.getMinutesLeft gives whole minutes until the next refresh (rounded up),
@@ -102,14 +102,17 @@ function Sync.buttonRefresh()
     if not Sync.canButtonRefresh() then return false end
 
     Sync.buttonTick = 0
-    Sync.refreshNow()
+    Sync.refreshNow(true)
 
     return true
 end
 
-function Sync.refreshNow()
-    Sync.ticks = 0
-
+function Sync.refreshNow(buttonRefresh)
+    
+    if buttonRefresh ~= true then
+        Sync.ticks = 0
+    end
+    
     if not AuthHandler:isReady() then
         -- Only retry when the server was unreachable. Missing / bad keys need the player to act in Settings.
         if AuthHandler:getStatus() == AuthHandler.Status.OFFLINE then

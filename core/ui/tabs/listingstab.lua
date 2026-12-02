@@ -3,6 +3,7 @@ local OffersHandler = require("core/handlers/offershandler")
 local ListingsHandler = require("core/handlers/listingshandler")
 local AuthHandler = require("core/handlers/authhandler")
 local OfferDialog = require("core/ui/dialogs/offerdialog")
+local Animal = require("core/models/animal")
 
 --[[
     Everyone's active listings, one animal type (variant) at a time.
@@ -42,6 +43,17 @@ local SORT_FUNCTIONS = {
     [4] = function(a, b) return a:getQuantity() > b:getQuantity() end,
 }
 
+local AGE_RANK = {}
+for rank, age in ipairs(Animal.getAges()) do
+    AGE_RANK[age] = rank
+end
+
+local function traitSortValue(slot)
+    return function(row)
+        return row.animal.traits[slot]
+    end
+end
+
 -- Last applied filter, kept between tab switches since the tab is rebuilt every time
 local lastApplied = { type = nil, sort = 1 }
 
@@ -80,6 +92,11 @@ function ListingsTab.new(pageLayer, options)
     -- Offer button state depends on offers too, same rows just redrawn
     PofEvent.OffersUpdated.Subscribe(SUBSCRIBER_ID, function(event)
         if event.type == "nameLoaded" or event.type == "busy" then return end
+
+        if event.type == "created" or event.type == "withdrawn" then
+            self.grid:Refresh()
+            return
+        end
 
         self:refreshGrid(true)
     end)
@@ -219,6 +236,13 @@ function ListingsTab:apply()
         return
     end
 
+     if self.appliedType ~= nil and self.appliedType ~= pickedType then
+        ListingsHandler:dropVariant(self.appliedType, OffersHandler:getListingIds())
+
+        self.shownListings = {}
+        self:refreshGrid()
+    end
+
     self.appliedType = pickedType
     self.appliedSort = self.sortCombo:GetSelectedID() or 1
 
@@ -301,7 +325,7 @@ function ListingsTab:buildGrid()
         stretch = true,
         emptyText = "No listings to show. Pick a type and press Apply.",
         columns = {
-            { label = "", width = 70,
+            { label = "", width = 70, keepFirst = true,
                 render = function(cell, row, cellWidth, cellHeight)
                     local icon = row.icon
 
@@ -333,12 +357,17 @@ function ListingsTab:buildGrid()
                 end
             },
             { key = "type", label = "Type", width = 200 },
-            { key = "quantity", label = "Quantity", width = 70 },
-            { key = "price", label = "Price (each)", width = 90 },
-            { key = "age", label = "Age", width = 90 },
-            { key = "trait1", label = "Trait 1", width = 160 },
-            { key = "trait2", label = "Trait 2", width = 160 },
-            { key = "trait3", label = "Trait 3", width = 160 },
+            { key = "quantity", label = "Quantity", width = 70, sortable = true, draggable = true },
+            { key = "price", label = "Price (each)", width = 90, sortable = true, draggable = true,
+                sortValue = function(row) return row.animal.price end },
+            { key = "age", label = "Age", width = 90, sortable = true,
+                sortValue = function(row) return AGE_RANK[row.age] end },
+            { key = "trait1", label = "Trait 1", width = 160, sortable = true, draggable = true,
+                sortValue = traitSortValue(1) },
+            { key = "trait2", label = "Trait 2", width = 160, sortable = true, draggable = true,
+                sortValue = traitSortValue(2) },
+            { key = "trait3", label = "Trait 3", width = 160, sortable = true, draggable = true,
+                sortValue = traitSortValue(3) },
             {
                 label = "Offer",
                 width = 90,
