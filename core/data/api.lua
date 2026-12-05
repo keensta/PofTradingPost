@@ -298,8 +298,8 @@ function Api.getOffers(onDone)
 end
 
 -- Response { offer }
-function Api.makeOffer(listingID, amount, onDone)
-    post("/listings/" .. listingID .. "/offers", { amount = amount }, onDone)
+function Api.makeOffer(listingID, amount, price, onDone)
+    post("/listings/" .. listingID .. "/offers", { amount = amount, price = price}, onDone)
 end
 
 -- Response { offer, listing }

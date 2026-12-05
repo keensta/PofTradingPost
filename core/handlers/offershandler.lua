@@ -326,8 +326,10 @@ function OffersHandler:newOffer(listing, amount, price, onDone)
     if amount > listing:getQuantity() then
         return finish(onDone, false, formatStr("Only {} available.", listing:getQuantity()))
     end
+	
+    if price == nil or price < 1 then return finish(onDone, false, "Price to Low.") end
 
-    Api.makeOffer(listing.id, amount, function(ok, data)
+    Api.makeOffer(listing.id, amount, price, function(ok, data)
         if not ok then return finish(onDone, false, data) end
 
         local offer = Offer.fromData(data.offer)
