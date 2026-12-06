@@ -4,6 +4,7 @@ local ListingsHandler = require("core/handlers/listingshandler")
 local AuthHandler = require("core/handlers/authhandler")
 local OfferDialog = require("core/ui/dialogs/offerdialog")
 local Animal = require("core/models/animal")
+local Badges = require("core/ui/components/badges")
 
 --[[
     Everyone's active listings, one animal type (variant) at a time.
