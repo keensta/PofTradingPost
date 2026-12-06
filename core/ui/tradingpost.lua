@@ -198,7 +198,7 @@ function TradingPostUI.createWindow(parent, onClose)
 		y = -350,
 		xAnchor = 0.5,
 		yAnchor = 0.5,
-		width = 1500,
+		width = 1000,
 		height = 650,
 		scrollable = false,
 		destroyOnClose = true,

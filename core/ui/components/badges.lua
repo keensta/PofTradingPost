@@ -9,7 +9,7 @@ local Badges = {}
     Badges.render(cell, labels, cellWidth, cellHeight, options)
         labels    - list of strings
         options
-            style     - STYLES key used for every badge (default "trait")
+            style     - STYLES key used for every badge (default "positiveTrait")
             styleFor  - optional function(label) -> STYLES key, wins over style
             emptyText - shown as plain muted text when there are no labels (default "")
             align     - "left" (default) or "right"
@@ -22,13 +22,33 @@ local BADGE_HEIGHT = 20
 local BADGE_PADDING = 7
 local BADGE_GAP = 4
 local CELL_INSET = 8
+
+local VERTICAL_WIDTH = 130
+local VERTICAL_HEIGHT = 18
+local VERTICAL_GAP = 4
+local MAX_VERTICAL_BADGES = 3
+
+local BOX_PADDING = 4
+local BOX_FILL = 0x15120EFF
+local BOX_BORDER = 0x4A4034FF
+
 local EMPTY_COLOUR = 0x8F846CFF
 
 Badges.STYLES = {
-	trait = {
-		fill = 0x2A231BFF,
-		border = 0x6B5530FF,
-		text = 0xF2C66DFF,
+	positiveTrait = {
+		fill = 0x16261AFF,
+		border = 0x3E7A4AFF,
+		text = 0x8FDB9AFF,
+	},
+	negativeTrait = {
+		fill = 0x2B1414FF,
+		border = 0x7A3030FF,
+		text = 0xE58A8AFF,
+	},
+	blankTrait = {
+		fill = 0x1C1A17FF,
+		border = 0x3A3631FF,
+		text = 0x8A8478FF,
 	},
 	neutral = {
 		fill = 0x221D17FF,
@@ -81,18 +101,19 @@ local function rectangle(parent, x, y, width, height, colour, fill)
 	return rect
 end
 
-local function drawBadge(cell, text, x, y, style, tooltip)
-	local width = badgeWidth(text)
+local function drawBadge(cell, text, x, y, style, tooltip, width, height)
+	width = width or badgeWidth(text)
+	height = height or BADGE_HEIGHT
 
-	rectangle(cell, x, y, width, BADGE_HEIGHT, style.fill, true)
-	rectangle(cell, x, y, width, BADGE_HEIGHT, style.border, false)
+	rectangle(cell, x, y, width, height, style.fill, true)
+	rectangle(cell, x, y, width, height, style.border, false)
 
 	prettyui.Text.new(cell, {
 		text = text,
 		x = x,
 		y = y,
 		width = width,
-		height = BADGE_HEIGHT,
+		height = height,
 		font = FONT,
 		colour = style.text,
 		maxLines = 1,
@@ -115,69 +136,92 @@ local function cleanLabels(labels)
 	return out
 end
 
+local function styleOf(label, options, forceStyle)
+	local styleKey = forceStyle or (options.styleFor and options.styleFor(label)) or options.style or "positiveTrait"
+
+	return Badges.STYLES[styleKey] or Badges.STYLES.positiveTrait
+end
+
+local function renderVertical(cell, labels, cellWidth, cellHeight, options)
+	local count = #labels
+	-- Box is always sized for every slot so all rows match
+	local stackHeight = VERTICAL_HEIGHT * MAX_VERTICAL_BADGES + VERTICAL_GAP * (MAX_VERTICAL_BADGES - 1)
+	local boxWidth = VERTICAL_WIDTH + BOX_PADDING * 2
+	local boxHeight = stackHeight + BOX_PADDING * 2
+
+	local boxX = CELL_INSET
+	local boxY = math.max(0, math.floor((cellHeight - boxHeight) / 2))
+
+	-- Box first so the badges draw on top of it
+	--rectangle(cell, boxX, boxY, boxWidth, boxHeight, BOX_FILL, true)
+	--rectangle(cell, boxX, boxY, boxWidth, boxHeight, BOX_BORDER, false)
+
+	local x = boxX + BOX_PADDING
+	local y = boxY + BOX_PADDING
+
+	if count < MAX_VERTICAL_BADGES then
+		for i = count + 1, MAX_VERTICAL_BADGES do
+			labels[i] = "No Trait"
+		end
+	end
+
+	for _, label in ipairs(labels) do
+		if label == "No Trait" then
+			drawBadge(cell, label, x, y, styleOf(label, options, "blankTrait"), nil, VERTICAL_WIDTH, VERTICAL_HEIGHT)
+		else
+			drawBadge(cell, label, x, y, styleOf(label, options), nil, VERTICAL_WIDTH, VERTICAL_HEIGHT)
+		end
+
+		y = y + VERTICAL_HEIGHT + VERTICAL_GAP
+	end
+end
+
+local function renderHorizontal(cell, labels, cellWidth, cellHeight, options)
+	local x = CELL_INSET
+	local y = math.floor((cellHeight - BADGE_HEIGHT) / 2)
+
+	for _, label in ipairs(labels) do
+		x = x + drawBadge(cell, label, x, y, styleOf(label, options)) + BADGE_GAP
+	end
+end
+
+local function renderEmpty(cell, cellWidth, cellHeight, options)
+	local text = options.emptyText
+
+	if text == nil or text == "" then
+		return
+	end
+
+	local width = measure(text)
+	local x = math.floor((cellWidth - width) / 2)
+	local y = math.floor((cellHeight - BADGE_HEIGHT) / 2)
+
+	prettyui.Text.new(cell, {
+		text = text,
+		x = x,
+		y = y,
+		width = width,
+		height = BADGE_HEIGHT,
+		font = FONT,
+		colour = EMPTY_COLOUR,
+		maxLines = 1,
+		alignHorizontal = ui.AlignMode.CENTRE,
+	})
+end
+
 function Badges.render(cell, labels, cellWidth, cellHeight, options)
 	options = options or {}
 	labels = cleanLabels(labels)
 
 	if #labels == 0 then
-		if options.emptyText ~= nil and options.emptyText ~= "" then
-			prettyui.Text.new(cell, {
-				text = options.emptyText,
-				x = CELL_INSET,
-				y = 0,
-				width = cellWidth - CELL_INSET * 2,
-				height = cellHeight,
-				font = FONT,
-				colour = EMPTY_COLOUR,
-				maxLines = 1,
-			})
-		end
-
+		renderEmpty(cell, cellWidth, cellHeight, options)
 		return
 	end
 
-	local available = cellWidth - CELL_INSET * 2
-	local y = math.floor((cellHeight - BADGE_HEIGHT) / 2)
-
-	-- Work out how many fit, keeping room for a "+N" badge if some don't
-	local fitCount, used = 0, 0
-
-	for i, label in ipairs(labels) do
-		local width = badgeWidth(label) + (i > 1 and BADGE_GAP or 0)
-		local remaining = #labels - i
-		local reserve = remaining > 0 and (badgeWidth("+" .. remaining) + BADGE_GAP) or 0
-
-		if used + width + reserve > available and i > 1 then
-			break
-		end
-
-		used = used + width
-		fitCount = i
-	end
-
-	local x = CELL_INSET
-
-	if options.align == "right" then
-		local overflowWidth = fitCount < #labels and (badgeWidth("+" .. (#labels - fitCount)) + BADGE_GAP) or 0
-		x = math.max(CELL_INSET, cellWidth - CELL_INSET - used - overflowWidth)
-	end
-
-	for i = 1, fitCount do
-		local label = labels[i]
-		local styleKey = options.styleFor and options.styleFor(label) or options.style or "trait"
-		local style = Badges.STYLES[styleKey] or Badges.STYLES.trait
-
-		x = x + drawBadge(cell, label, x, y, style) + BADGE_GAP
-	end
-
-	if fitCount < #labels then
-		local hidden = {}
-
-		for i = fitCount + 1, #labels do
-			hidden[#hidden + 1] = labels[i]
-		end
-
-		drawBadge(cell, "+" .. #hidden, x, y, Badges.STYLES.neutral, table.concat(hidden, ", "))
+	if options.direction == "vertical" then
+		renderVertical(cell, labels, cellWidth, cellHeight, options)
+	else
+		renderHorizontal(cell, labels, cellWidth, cellHeight, options)
 	end
 end
 

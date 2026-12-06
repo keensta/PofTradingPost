@@ -56,7 +56,7 @@ for rank, age in ipairs(Animal.getAges()) do
 end
 
 local function traitList(animal)
-	return { aniaml.traits[1], animal.traits[2], animal.traits[3] }
+	return { animal.traits[1], animal.traits[2], animal.traits[3] }
 end
 
 local function traitSortValue(row)
@@ -368,7 +368,7 @@ function ListingsTab:buildGrid()
 		y = gridY,
 		width = self.width,
 		height = self.height - gridY,
-		rowHeight = 60,
+		rowHeight = 80,
 		stretch = true,
 		emptyText = "No listings to show. Pick a type and press Apply.",
 		columns = {
@@ -432,12 +432,12 @@ function ListingsTab:buildGrid()
 			{
 				key = "traits",
 				label = "Traits 1-3",
-				width = 300,
+				width = 100,
 				sortable = true,
 				draggable = true,
 				sortValue = traitSortValue,
 				render = function(cell, row, cellWidth, cellHeight)
-					Badges.render(cell, traitList(row.animal), cellWidth, cellHeight, { emptyText = "No Traits" })
+					Badges.render(cell, traitList(row.animal), cellWidth, cellHeight, { emptyText = "No Traits", style = "positiveTrait", direction = "vertical"})
 				end,
 			},
 			{
