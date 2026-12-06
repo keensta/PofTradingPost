@@ -4,19 +4,28 @@ local ListingsHandler = require("core/handlers/listingshandler")
 local AuthHandler = require("core/handlers/authhandler")
 local ListingDialog = require("core/ui/dialogs/listingdialog")
 local OffersTable = require("core/ui/components/offerstable")
+local Badges = require("core/ui/components/badges")
+local Animal = require("core/models/animal")
 
 local ManageTab = {}
 ManageTab.__index = ManageTab
 
 local TOOLBAR_HEIGHT = 32
-local GAP = 6
+local GAP = 3
 local SUBSCRIBER_ID = "pofTradingPost_manageTab"
 local MESSAGE_COLOUR = 0xC9BEA4FF
+
+local ACTION_BUTTON_HEIGHT = 30
+local ACTION_GAP = 6
 
 -- Offers popup layout
 local OFFERS_DIALOG_WIDTH = 760
 local OFFERS_DIALOG_HEIGHT = 460
 local OFFERS_TABLE_HEIGHT = 330
+
+local function traitList(animal)
+	return { animal.traits[1], animal.traits[2], animal.traits[3] }
+end
 
 function ManageTab.new(pageLayer, options)
 	options = options or {}
@@ -141,12 +150,12 @@ function ManageTab:buildToolbar()
 	})
 end
 
-local function actionButton(cell, text, x, width, cellHeight, onClick)
+local function actionButton(cell, text, x, y, width, onClick)
 	return prettyui.SimpleButton.new(cell, text, onClick, {
 		x = x,
-		y = 6,
+		y = y,
 		width = width,
-		height = cellHeight - 14,
+		height = ACTION_BUTTON_HEIGHT,
 	})
 end
 
@@ -158,35 +167,92 @@ function ManageTab:buildGrid()
 		y = gridY,
 		width = self.width,
 		height = self.height - gridY,
+		rowHeight = 80,
 		stretch = true,
 		emptyText = "You have no active listings. Use Create Listing to add one.",
 		columns = {
-			{ key = "type", label = "Type", width = 200 },
-			{ key = "quantity", label = "Quantity", width = 70 },
-			{ key = "price", label = "Price (each)", width = 90 },
-			{ key = "age", label = "Age", width = 90 },
-			{ key = "trait1", label = "Trait 1", width = 140 },
-			{ key = "trait2", label = "Trait 2", width = 140 },
-			{ key = "trait3", label = "Trait 3", width = 140 },
-			{ key = "offerCount", label = "Offers", width = 60 },
+			{ key = "type", label = "Type", width = 150, keepFirst = true },
+			{ key = "quantity", label = "Quantity", width = 70, sortable = true },
+			{
+				key = "price",
+				label = "Price (each)",
+				width = 80,
+				sortable = true,
+				draggable = true,
+				sortValue = function(row)
+					return row.animal.price
+				end,
+			},
+			{
+				key = "age",
+				label = "Age",
+				width = 80,
+				sortable = true,
+				draggable = true,
+				sortValue = function(row)
+					return Animal.getAgeRank(row.age)
+				end,
+			},
+			{
+				key = "traits",
+				label = "Traits",
+				width = 100,
+				draggable = true,
+				render = function(cell, row, cellWidth, cellHeight)
+					Badges.render(
+						cell,
+						traitList(row.animal),
+						cellWidth,
+						cellHeight,
+						{ emptyText = "No Traits", style = "positiveTrait", direction = "vertical" }
+					)
+				end,
+			},
+			{
+				key = "offerCount",
+				label = "Offers",
+				width = 60,
+				sortable = true,
+				draggable = true,
+				sortValue = function(row)
+					return row.offerCount
+				end,
+			},
 			{
 				label = "Actions",
 				width = 250,
 				stretch = false,
+				draggable = true,
 				render = function(cell, row, cellWidth, cellHeight)
-					local buttonWidth = math.floor((cellWidth - GAP * 4) / 3)
+					local buttons = {
+						{
+							"Edit",
+							function()
+								self:openListingDialog(row.listing)
+							end,
+						},
+						{
+							"Offers",
+							function()
+								self:openOffersDialog(row.listing)
+							end,
+						},
+						{
+							"Cancel",
+							function()
+								self:confirmCancel(row.listing)
+							end,
+						},
+					}
 
-					actionButton(cell, "Edit", GAP, buttonWidth, cellHeight, function()
-						self:openListingDialog(row.listing)
-					end)
+					local buttonWidth = math.floor((cellWidth - ACTION_GAP * (#buttons + 1)) / #buttons)
+					local y = math.floor((cellHeight - ACTION_BUTTON_HEIGHT) / 2)
 
-					actionButton(cell, "Offers", GAP * 2 + buttonWidth, buttonWidth, cellHeight, function()
-						self:openOffersDialog(row.listing)
-					end)
+					for i, button in ipairs(buttons) do
+						local x = ACTION_GAP + (i - 1) * (buttonWidth + ACTION_GAP)
 
-					actionButton(cell, "Cancel", GAP * 3 + buttonWidth * 2, buttonWidth, cellHeight, function()
-						self:confirmCancel(row.listing)
-					end)
+						actionButton(cell, button[1], x, y, buttonWidth, button[2])
+					end
 				end,
 			},
 		},

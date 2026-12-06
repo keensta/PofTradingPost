@@ -4,14 +4,17 @@ local ListingsHandler = require("core/handlers/listingshandler")
 local AuthHandler = require("core/handlers/authhandler")
 local OfferDialog = require("core/ui/dialogs/offerdialog")
 local Animal = require("core/models/animal")
+local AnimalSpecies = require("core/models/animalspecies")
+local AnimalTraits = require("core/models/animaltraits")
 local Badges = require("core/ui/components/badges")
 
 --[[
     Everyone's active listings, one animal type (variant) at a time.
 
     Filter bar at the top: Type combo box (from GET /listings/variants, types that have listings, with counts),
-    Sort By combo box and an Apply button. Changing the combo boxes does nothing on its own, the table
-    only gets new rows when Apply is pressed (GET /listings?variant=X, 2000 at a time, Load More gets the next 2000
+    Age and Trait filter combo boxes, Sort By combo box and an Apply button.
+    Age and Trait are client side filters on the listings already loaded for the type, no extra requests.
+    Changing the combo boxes does nothing on its own, the table only gets new rows when Apply is pressed (GET /listings?variant=X, 2000 at a time, Load More gets the next 2000
     subjest to change need to run tests on load times for higher listing loads to maybe just get rid of loadmore button).
 
     Players make offers from here. Your own listings show as "Yours" and listings you've
@@ -24,12 +27,18 @@ ListingsTab.__index = ListingsTab
 local FILTER_HEIGHT = 40
 local GAP = 6
 local CONTROL_HEIGHT = 28
-local TYPE_WIDTH = 260
-local SORT_WIDTH = 200
-local APPLY_WIDTH = 90
-local LOAD_MORE_WIDTH = 110
+local TYPE_WIDTH = 220
+local AGE_WIDTH = 120
+local TRAIT_WIDTH = 150
+local SORT_WIDTH = 170
+local APPLY_WIDTH = 70
+local LOAD_MORE_WIDTH = 100
+local ANY_ID = 1
 local MESSAGE_COLOUR = 0xC9BEA4FF
 local SUBSCRIBER_ID = "pofTradingPost_listingsTab"
+
+-- Last applied filter, kept between tab switches since the tab is rebuilt every time
+local lastApplied = { type = nil, sort = 1, age = nil, trait = nil }
 
 local SORTS = {
 	{ id = 1, label = "Newest" },
@@ -50,13 +59,57 @@ local SORT_FUNCTIONS = {
 	end,
 }
 
-local AGE_RANK = {}
-for rank, age in ipairs(Animal.getAges()) do
-	AGE_RANK[age] = rank
+local AGE_ENTRIES = { { label = "Any Age", id = ANY_ID, order = 0 } }
+local AGE_BY_ID = {}
+
+for i, age in ipairs(Animal.getAges()) do
+	AGE_ENTRIES[#AGE_ENTRIES + 1] = { label = age, id = i + 1, order = i }
+	AGE_BY_ID[i + 1] = age
 end
 
-local function traitList(animal)
-	return { animal.traits[1], animal.traits[2], animal.traits[3] }
+local function ageToID(age)
+	for entryID, name in pairs(AGE_BY_ID) do
+		if name == age then
+			return entryID
+		end
+	end
+
+	return ANY_ID
+end
+
+local function speciesForVariant(variant)
+	for _, speciesName in ipairs(AnimalSpecies.getSpeciesNames()) do
+		for _, variantName in ipairs(AnimalSpecies.getVariants(speciesName)) do
+			if variantName == variant then
+				return speciesName
+			end
+		end
+	end
+
+	return nil
+end
+
+-- Every trait the variant's species can have in any slot, alphabetical, no duplicates.
+local function traitsForVariant(variant)
+	local speciesName = speciesForVariant(variant)
+	local seen, out = {}, {}
+
+	if speciesName == nil then
+		return out
+	end
+
+	for slot = 1, 3 do
+		for _, traitName in ipairs(AnimalTraits.getOptions(speciesName, slot)) do
+			if not seen[traitName] then
+				seen[traitName] = true
+				out[#out + 1] = traitName
+			end
+		end
+	end
+
+	table.sort(out)
+
+	return out
 end
 
 local function traitSortValue(row)
@@ -71,15 +124,6 @@ local function traitSortValue(row)
 	return table.concat(list, " ")
 end
 
-local function traitSortValue(slot)
-	return function(row)
-		return row.animal.traits[slot]
-	end
-end
-
--- Last applied filter, kept between tab switches since the tab is rebuilt every time
-local lastApplied = { type = nil, sort = 1 }
-
 function ListingsTab.new(pageLayer, options)
 	options = options or {}
 
@@ -93,9 +137,12 @@ function ListingsTab.new(pageLayer, options)
 	-- What the table is showing (only changes on Apply)
 	self.appliedType = lastApplied.type
 	self.appliedSort = lastApplied.sort
+	self.appliedAge = lastApplied.age
+	self.appliedTrait = lastApplied.trait
 	self.shownListings = {}
 
 	self.typeByID = {}
+	self.traitByID = {}
 	self.offerDialog = nil
 
 	self:buildFilterBar()
@@ -180,8 +227,33 @@ function ListingsTab:buildFilterBar()
 		height = CONTROL_HEIGHT,
 		entries = {},
 		tooltip = "Animal type to show.",
+		onChange = function()
+			self:updateTraitCombo(self:getPickedType())
+		end,
 	})
 	x = x + TYPE_WIDTH + GAP
+
+	self.ageCombo = prettyui.ComboBox.new(self.pageLayer, {
+		x = x,
+		y = y,
+		width = AGE_WIDTH,
+		height = CONTROL_HEIGHT,
+		entries = AGE_ENTRIES,
+		selectedID = ageToID(self.appliedAge),
+		tooltip = "Only show this age.",
+	})
+	x = x + AGE_WIDTH + GAP
+
+	self.traitCombo = prettyui.ComboBox.new(self.pageLayer, {
+		x = x,
+		y = y,
+		width = TRAIT_WIDTH,
+		height = CONTROL_HEIGHT,
+		entries = { { label = "Any Trait", id = ANY_ID } },
+		selectedID = ANY_ID,
+		tooltip = "Only show animals with this trait in any slot.",
+	})
+	x = x + TRAIT_WIDTH + GAP
 
 	self.sortCombo = prettyui.ComboBox.new(self.pageLayer, {
 		x = x,
@@ -260,6 +332,7 @@ function ListingsTab:updateTypeCombo()
 	end
 
 	self.typeCombo:SetEntries(entries, selectedID)
+	self:updateTraitCombo(self:getPickedType())
 
 	if #entries == 0 then
 		self:setMessage("No listings yet.")
@@ -272,6 +345,44 @@ function ListingsTab:getPickedType()
 	local entryID = self.typeCombo and self.typeCombo:GetSelectedID()
 
 	return entryID and self.typeByID[entryID] or nil
+end
+
+function ListingsTab:getPickedAge()
+	local entryID = self.ageCombo and self.ageCombo:GetSelectedID()
+
+	return entryID and AGE_BY_ID[entryID] or nil
+end
+
+function ListingsTab:getPickedTrait()
+	local entryID = self.traitCombo and self.traitCombo:GetSelectedID()
+
+	return entryID and self.traitByID[entryID] or nil
+end
+
+-- Trait choices follow the picked type's species, keeps the picked trait if the new species can have it.
+function ListingsTab:updateTraitCombo(variant)
+	if self.traitCombo == nil then
+		return
+	end
+
+	local keepTrait = self:getPickedTrait() or self.appliedTrait
+	local entries = { { label = "Any Trait", id = ANY_ID } }
+	local selectedID = ANY_ID
+
+	self.traitByID = {}
+
+	for i, traitName in ipairs(variant and traitsForVariant(variant) or {}) do
+		local entryID = i + 1
+
+		self.traitByID[entryID] = traitName
+		entries[#entries + 1] = { label = traitName, id = entryID }
+
+		if traitName == keepTrait then
+			selectedID = entryID
+		end
+	end
+
+	self.traitCombo:SetEntries(entries, selectedID)
 end
 
 -- Apply pressed, the only thing that changes which listings the table shows.
@@ -292,9 +403,13 @@ function ListingsTab:apply()
 
 	self.appliedType = pickedType
 	self.appliedSort = self.sortCombo:GetSelectedID() or 1
+	self.appliedAge = self:getPickedAge()
+	self.appliedTrait = self:getPickedTrait()
 
 	lastApplied.type = self.appliedType
 	lastApplied.sort = self.appliedSort
+	lastApplied.age = self.appliedAge
+	lastApplied.trait = self.appliedTrait
 
 	self:loadApplied()
 end
@@ -327,9 +442,20 @@ function ListingsTab:refresh()
 end
 ]]
 
--- Takes the applied type's listings, sorts them and puts them in the table.
+-- Takes the applied type's listings, filters by age / trait, sorts them and puts them in the table.
 function ListingsTab:showApplied()
-	local listings = ListingsHandler:getVariantListings(self.appliedType)
+	local listings = {}
+
+	for _, listing in ipairs(ListingsHandler:getVariantListings(self.appliedType)) do
+		local animal = listing.animal
+		local ageOk = self.appliedAge == nil or animal.age == self.appliedAge
+		local traitOk = self.appliedTrait == nil or animal:hasTrait(self.appliedTrait)
+
+		if ageOk and traitOk then
+			listings[#listings + 1] = listing
+		end
+	end
+
 	local sortFunction = SORT_FUNCTIONS[self.appliedSort]
 
 	if sortFunction ~= nil then
@@ -374,7 +500,7 @@ function ListingsTab:buildGrid()
 		columns = {
 			{
 				label = "",
-				width = 70,
+				width = 80,
 				keepFirst = true,
 				render = function(cell, row, cellWidth, cellHeight)
 					local icon = row.icon
@@ -426,18 +552,24 @@ function ListingsTab:buildGrid()
 				width = 90,
 				sortable = true,
 				sortValue = function(row)
-					return AGE_RANK[row.age]
+					return Animal.getAgeRank(row.age)
 				end,
 			},
 			{
 				key = "traits",
-				label = "Traits 1-3",
+				label = "Traits",
 				width = 100,
 				sortable = true,
 				draggable = true,
 				sortValue = traitSortValue,
 				render = function(cell, row, cellWidth, cellHeight)
-					Badges.render(cell, traitList(row.animal), cellWidth, cellHeight, { emptyText = "No Traits", style = "positiveTrait", direction = "vertical"})
+					Badges.render(
+						cell,
+						row.animal:getTraitList(),
+						cellWidth,
+						cellHeight,
+						{ emptyText = "No Traits", style = "positiveTrait", direction = "vertical" }
+					)
 				end,
 			},
 			{
@@ -446,14 +578,16 @@ function ListingsTab:buildGrid()
 				stretch = false,
 				render = function(cell, row, cellWidth, cellHeight)
 					local text, disabled, tooltip = offerButtonState(row.listing)
+					local buttonWidth = cellWidth - 12
+					local buttonHeight = 30
 
 					return prettyui.SimpleButton.new(cell, text, function()
 						self:openOfferDialog(row.listing)
 					end, {
-						x = 6,
-						y = 10,
-						width = cellWidth - 12,
-						height = cellHeight - 20,
+						x = math.floor((cellWidth - buttonWidth) / 2),
+						y = math.floor((cellHeight - buttonHeight) / 2),
+						width = buttonWidth,
+						height = buttonHeight,
 						disabled = disabled,
 						tooltip = tooltip,
 					})
@@ -505,11 +639,13 @@ function ListingsTab:destroy()
 		self.typeCombo = nil
 	end
 
-	if self.sortCombo ~= nil then
-		pcall(function()
-			self.sortCombo:Destroy()
-		end)
-		self.sortCombo = nil
+	for _, key in ipairs({ "ageCombo", "traitCombo", "sortCombo" }) do
+		if self[key] ~= nil then
+			pcall(function()
+				self[key]:Destroy()
+			end)
+			self[key] = nil
+		end
 	end
 end
 

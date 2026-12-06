@@ -46,9 +46,9 @@ Badges.STYLES = {
 		text = 0xE58A8AFF,
 	},
 	blankTrait = {
-		fill = 0x1C1A17FF,
-		border = 0x3A3631FF,
-		text = 0x8A8478FF,
+		fill = 0x1C1A1745,
+		border = 0x3A363145,
+		text = 0x8A847845,
 	},
 	neutral = {
 		fill = 0x221D17FF,
@@ -196,17 +196,20 @@ local function renderEmpty(cell, cellWidth, cellHeight, options)
 	local x = math.floor((cellWidth - width) / 2)
 	local y = math.floor((cellHeight - BADGE_HEIGHT) / 2)
 
-	prettyui.Text.new(cell, {
-		text = text,
-		x = x,
-		y = y,
-		width = width,
-		height = BADGE_HEIGHT,
-		font = FONT,
-		colour = EMPTY_COLOUR,
-		maxLines = 1,
-		alignHorizontal = ui.AlignMode.CENTRE,
-	})
+	drawBadge(cell, text, x, y, styleOf(text, options, "blankTrait"))
+
+
+	-- prettyui.Text.new(cell, {
+	-- 	text = text,
+	-- 	x = x,
+	-- 	y = y,
+	-- 	width = width,
+	-- 	height = BADGE_HEIGHT,
+	-- 	font = FONT,
+	-- 	colour = EMPTY_COLOUR,
+	-- 	maxLines = 1,
+	-- 	alignHorizontal = ui.AlignMode.CENTRE,
+	-- })
 end
 
 function Badges.render(cell, labels, cellWidth, cellHeight, options)

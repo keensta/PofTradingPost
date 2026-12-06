@@ -194,11 +194,11 @@ function TradingPostUI.createWindow(parent, onClose)
 	local window = prettyui.Window.new(parent, {
 		categoryID = "auto",
 		title = "Trading Post",
-		x = -800,
+		x = -500,
 		y = -350,
 		xAnchor = 0.5,
 		yAnchor = 0.5,
-		width = 1000,
+		width = 1100,
 		height = 650,
 		scrollable = false,
 		destroyOnClose = true,

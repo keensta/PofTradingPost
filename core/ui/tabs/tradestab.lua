@@ -14,107 +14,107 @@ local TEXT_DEFAULT = "Do the trade in game, then press Complete Trade."
 local TEXT_EMPTY = "No trades right now. Accepted offers will show up here."
 
 local function getTradeIds()
-    local ids = {}
-    local count = 0
+	local ids = {}
+	local count = 0
 
-    for _, offer in ipairs(OffersHandler:getTrades()) do
-        ids[offer.id] = true
-        count = count + 1
-    end
+	for _, offer in ipairs(OffersHandler:getTrades()) do
+		ids[offer.id] = true
+		count = count + 1
+	end
 
-    return ids, count
+	return ids, count
 end
 
 function TradesTab.new(pageLayer, options)
-    options = options or {}
+	options = options or {}
 
-    local self = setmetatable({}, TradesTab)
-    self.pageLayer = pageLayer
+	local self = setmetatable({}, TradesTab)
+	self.pageLayer = pageLayer
 
-    self.width = options.width
-    self.height = options.height
-    self.dialogParent = options.dialogParent
+	self.width = options.width
+	self.height = options.height
+	self.dialogParent = options.dialogParent
 
-    self.knownTrades, self.tradeCount = getTradeIds()
+	self.knownTrades, self.tradeCount = getTradeIds()
 
-    self:buildMessage()
-    self:buildTable()
+	self:buildMessage()
+	self:buildTable()
 
-    -- OffersTable redraws itself, we only watch for trades appearing / the list emptying
-    PofEvent.OffersUpdated.Subscribe(SUBSCRIBER_ID, function()
-        self:onOffersUpdated()
-    end)
+	-- OffersTable redraws itself, we only watch for trades appearing / the list emptying
+	PofEvent.OffersUpdated.Subscribe(SUBSCRIBER_ID, function()
+		self:onOffersUpdated()
+	end)
 
-    return self
+	return self
 end
 
 function TradesTab:setMessage(text)
-    if self.messageText ~= nil then
-        self.messageText.content = text or ""
-    end
+	if self.messageText ~= nil then
+		self.messageText.content = text or ""
+	end
 end
 
 function TradesTab:defaultMessage()
-    return self.tradeCount > 0 and TEXT_DEFAULT or TEXT_EMPTY
+	return self.tradeCount > 0 and TEXT_DEFAULT or TEXT_EMPTY
 end
 
 function TradesTab:onOffersUpdated()
-    local current, count = getTradeIds()
-    local newCount = 0
+	local current, count = getTradeIds()
+	local newCount = 0
 
-    for offerID in pairs(current) do
-        if not self.knownTrades[offerID] then
-            newCount = newCount + 1
-        end
-    end
+	for offerID in pairs(current) do
+		if not self.knownTrades[offerID] then
+			newCount = newCount + 1
+		end
+	end
 
-    local wasEmpty = self.tradeCount == 0
+	local wasEmpty = self.tradeCount == 0
 
-    self.knownTrades = current
-    self.tradeCount = count
+	self.knownTrades = current
+	self.tradeCount = count
 
-    if newCount > 0 then
-        local noun = newCount == 1 and "trade" or "trades"
-        self:setMessage(newCount .. " new " .. noun .. " came in. " .. TEXT_DEFAULT)
-    elseif wasEmpty ~= (count == 0) then
-        self:setMessage(self:defaultMessage())
-    end
+	if newCount > 0 then
+		local noun = newCount == 1 and "trade" or "trades"
+		self:setMessage(newCount .. " new " .. noun .. " came in. " .. TEXT_DEFAULT)
+	elseif wasEmpty ~= (count == 0) then
+		self:setMessage(self:defaultMessage())
+	end
 end
 
 function TradesTab:buildMessage()
-    self.messageText = prettyui.Text.new(self.pageLayer, {
-        text = self:defaultMessage(),
-        x = 5,
-        y = 4,
-        width = self.width - 10,
-        height = MESSAGE_HEIGHT - 8,
-        colour = MESSAGE_COLOUR,
-    })
+	self.messageText = prettyui.Text.new(self.pageLayer, {
+		text = self:defaultMessage(),
+		x = 5,
+		y = 4,
+		width = self.width - 10,
+		height = MESSAGE_HEIGHT - 8,
+		colour = MESSAGE_COLOUR,
+	})
 end
 
 function TradesTab:buildTable()
-    local tableY = MESSAGE_HEIGHT + GAP
+	local tableY = MESSAGE_HEIGHT + GAP
 
-    self.offersTable = OffersTable.new(self.pageLayer, {
-        mode = "trades",
-        x = 0,
-        y = tableY,
-        width = self.width,
-        height = self.height - tableY,
-        dialogParent = self.dialogParent,
-        onMessage = function(text)
-            self:setMessage(text)
-        end,
-    })
+	self.offersTable = OffersTable.new(self.pageLayer, {
+		mode = "trades",
+		x = 0,
+		y = tableY,
+		width = self.width,
+		height = self.height - tableY,
+		dialogParent = self.dialogParent,
+		onMessage = function(text)
+			self:setMessage(text)
+		end,
+	})
 end
 
 function TradesTab:destroy()
-    PofEvent.OffersUpdated.Unsubscribe(SUBSCRIBER_ID)
+	PofEvent.OffersUpdated.Unsubscribe(SUBSCRIBER_ID)
 
-    if self.offersTable ~= nil then
-        self.offersTable:destroy()
-        self.offersTable = nil
-    end
+	if self.offersTable ~= nil then
+		self.offersTable:destroy()
+		self.offersTable = nil
+	end
 end
 
 return TradesTab
