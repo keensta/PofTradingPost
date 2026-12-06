@@ -23,6 +23,7 @@ local OFFERS_DIALOG_WIDTH = 760
 local OFFERS_DIALOG_HEIGHT = 460
 local OFFERS_TABLE_HEIGHT = 330
 
+--TODO: SWITCH TO USING Animal:getTraitList
 local function traitList(animal)
 	return { animal.traits[1], animal.traits[2], animal.traits[3] }
 end

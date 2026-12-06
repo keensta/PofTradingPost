@@ -551,6 +551,7 @@ function ListingsTab:buildGrid()
 				label = "Age",
 				width = 90,
 				sortable = true,
+				draggable = true,
 				sortValue = function(row)
 					return Animal.getAgeRank(row.age)
 				end,
