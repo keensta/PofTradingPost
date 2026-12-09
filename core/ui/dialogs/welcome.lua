@@ -1,3 +1,6 @@
+local Settings = require("core/data/settings")
+local TradingPostUI = require("core/ui/tradingpost")
+
 local WelcomeDialog = {}
 WelcomeDialog.__index = WelcomeDialog
 
@@ -26,13 +29,27 @@ function WelcomeDialog:build(parent)
         content = function(window)
             -- TODO: welcome content
             window:AddText({ text = "Welcome!" })
+
+            window:AddDivider({ size = 10 })
+            window:AddText({ text = "This is a placeholder for the welcome content." })
+
         end,
 
         actions = {
             {
+                label = "Skip",
+                variant = "negative",
+                onClick = function()
+                    self:destroy()
+                end
+            },
+
+            {
                 label = "Got it",
                 variant = "positive",
                 onClick = function()
+                    Settings.set("seenWelcomeDialog", true)
+                    TradingPostUI.toggle()
                     self:destroy()
                 end
             },

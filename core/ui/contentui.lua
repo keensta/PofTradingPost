@@ -1,6 +1,8 @@
 local TradingPostUI = require("core/ui/tradingpost")
+local WelcomeUI = require("core/ui/dialogs/welcome")
 local AuthHandler = require("core/handlers/authhandler")
 local PofEvent = require("core/util/pofevent")
+local Settings = require("core/data/settings")
 
 local ContentUI = {
 	view = nil,
@@ -29,7 +31,17 @@ function ContentUI.init()
 		view:AddTitle("POF Trading Post")
 
 		view:AddSimpleButton("Open Trading Post", function()
-			TradingPostUI.toggle()
+			local seenWelcome = Settings.get("seenWelcomeDialog")
+
+			if seenWelcome == true then
+				TradingPostUI.toggle()
+			else 
+				local dialogParent = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP)
+
+				WelcomeUI.new(dialogParent, {
+				})
+			end
+
 		end, { inline = false })
 
 		local statusText = view:AddText({
