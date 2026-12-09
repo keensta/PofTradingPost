@@ -428,7 +428,9 @@ function ListingsTab:loadApplied()
 	end)
 end
 
---[[ Refresh button (TradingPostUI). Same as Apply on what's already showing, but skips the cache.
+--[[ 
+	Refresh button (TradingPostUI). Same as Apply on what's already showing, but skips the cache.
+]]
 function ListingsTab:refresh()
     self:loadVariants()
 
@@ -440,7 +442,7 @@ function ListingsTab:refresh()
         self:setMessage(ok and "" or problem)
     end, true)
 end
-]]
+
 
 -- Takes the applied type's listings, filters by age / trait, sorts them and puts them in the table.
 function ListingsTab:showApplied()
