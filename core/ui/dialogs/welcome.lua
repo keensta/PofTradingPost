@@ -4,8 +4,8 @@ local TradingPostUI = require("core/ui/tradingpost")
 local WelcomeDialog = {}
 WelcomeDialog.__index = WelcomeDialog
 
-local DIALOG_WIDTH = 460
-local DIALOG_HEIGHT = 320
+local DIALOG_WIDTH = 600
+local DIALOG_HEIGHT = 800
 
 function WelcomeDialog.new(parent, options)
     options = options or {}
@@ -37,7 +37,7 @@ function WelcomeDialog:build(parent)
 
         actions = {
             {
-                label = "Skip",
+                label = "Refuse(Close)",
                 variant = "negative",
                 onClick = function()
                     self:destroy()

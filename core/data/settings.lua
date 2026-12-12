@@ -15,6 +15,7 @@ local definitions = {
     secretKey = { type = "string", default = "" },
     previousSecretKey = { type = "string", default = "" },
     keyRegistered = { type = "bool", default = false },
+    seenWelcomeDialog = { type = "bool", default = false },
 }
 
 local getters = {
