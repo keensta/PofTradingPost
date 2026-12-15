@@ -5,7 +5,52 @@ local AuthHandler = require("core/handlers/authhandler")
 local SettingsUI = {
 	view = nil,
 }
+
 local SUBSCRIBER_ID = "pofTradingPost_settingsUI"
+
+local ROW_BACKGROUND_COLOURS = { 0x24211EFF, 0x2E2825FF }
+local LABEL_COLOUR = 0xE8DCC4FF
+local DESCRIPTION_COLOUR = 0xB4A092FF
+
+local CONTROL_WIDTH = 128
+local VIEW_PADDING = 14
+local CONTROL_GAP = 12
+local BESIDE_CONTROL_WIDTH = -(VIEW_PADDING * 2 + CONTROL_WIDTH + CONTROL_GAP)
+local CONTROL_OFFSET_Y = -13
+
+local function addRow(view, group, label, description, beside)
+	local width = beside and BESIDE_CONTROL_WIDTH or nil
+
+	view:AddText({
+		text = label,
+		colour = LABEL_COLOUR,
+		width = width,
+		marginTop = 6,
+		marginBottom = 2,
+		rowBackgroundGroup = group,
+	})
+
+	local descriptionText = view:AddText({
+		text = description or "",
+		colour = DESCRIPTION_COLOUR,
+		width = width,
+		rowBackgroundGroup = group,
+	})
+
+	return descriptionText
+end
+
+local function addRowButton(view, group, text, action, tooltip)
+	return view:AddSimpleButton(text, action, {
+		inline = true,
+		x = -(CONTROL_WIDTH + VIEW_PADDING),
+		xAnchor = 1,
+		offsetY = CONTROL_OFFSET_Y,
+		width = CONTROL_WIDTH,
+		tooltip = tooltip,
+		rowBackgroundGroup = group,
+	})
+end
 
 function SettingsUI.init()
 	Event.SettingsLayerReady.Subscribe(SUBSCRIBER_ID, function(event)
@@ -20,34 +65,57 @@ function SettingsUI.init()
 			categoryID = "auto",
 			width = parent.width,
 			height = parent.height,
+			rowBackgroundColours = ROW_BACKGROUND_COLOURS,
 		})
 
 		SettingsUI.view = view
 
-		view:AddTitle("POF Trading Post Settings")
+		view:AddTitle({ text = "POF Trading Post Settings", rowBackground = false })
 
-		local statusText = view:AddText({
-			text = AuthHandler:getStatusText(),
-			colour = AuthHandler:getStatusColour(),
-		})
-
-		view:AddText(
-			"Your secret key is generated the first time you use the Trading Post. It's sent to the API to confirm your identity, do not share it with anyone else. Using another PC? Copy the key here and enter it on the other one."
-		)
-
-		local keyField = view:AddTextField({
-			text = Settings.get("secretKey"),
-			width = 300,
-			placeholder = "Enter your secret key here",
-			maxLength = 40,
-		})
+		-- Connection
+		local statusText = addRow(view, "connection", "Connection", AuthHandler:getStatusText(), true)
+		statusText.rgba = AuthHandler:getStatusColour()
 
 		local function setStatus(text, colour)
 			statusText.content = text or ""
 			statusText.rgba = colour or AuthHandler:getStatusColour()
 		end
 
-		view:AddSimpleButton("Set SecretKey", function()
+		addRowButton(view, "connection", "Reconnect", function()
+			setStatus("Reconnecting...")
+
+			AuthHandler:reconnect(function(ok, problem)
+				if ok then
+					setStatus("Connected to the Trading Post.")
+				else
+					setStatus(problem)
+				end
+			end)
+		end, "Try connecting to the Trading Post server again.")
+
+		-- Secret key
+		addRow(
+			view,
+			"secretKey",
+			"Secret Key",
+			"Your secret key is generated the first time you use the Trading Post. It's sent to the API to confirm your identity, do not share it with anyone else. Using another PC? Copy the key here and enter it on the other one."
+		)
+
+		local keySection = view:AddCollapseButton("Show Secret Key", {
+			expanded = false,
+			rowBackgroundGroup = "secretKey",
+		})
+
+		local keyField = keySection:AddTextField({
+			text = Settings.get("secretKey"),
+			placeholder = "Enter your secret key here",
+			maxLength = 40,
+		})
+
+		--Without this the buttons sat on top of each other..
+		local keyButtonWidth = prettyui.SimpleButton.getSize("Generate New Key")
+
+		keySection:AddSimpleButton("Set SecretKey", function()
 			local newKey = keyField:GetText()
 
 			if newKey == Settings.get("secretKey") and AuthHandler:isReady() then
@@ -64,9 +132,9 @@ function SettingsUI.init()
 					setStatus(problem)
 				end
 			end)
-		end, { inline = true })
+		end, { width = keyButtonWidth })
 
-		view:AddSimpleButton("Generate New Key", function()
+		keySection:AddSimpleButton("Generate New Key", function()
 			setStatus("Generating a new key...")
 
 			AuthHandler:rotateKey(function(ok, result)
@@ -77,14 +145,43 @@ function SettingsUI.init()
 					setStatus(result, AuthHandler.ERROR_COLOUR)
 				end
 			end)
-		end, { tooltip = "Makes a new key and stops the old one working. Use this if your key has been shared." })
-
-		view:AddDivider({
-			marginTop = 12,
-			marginBottom = 12,
+		end, {
+			inline = true,
+			tooltip = "Makes a new key and stops the old one working. Use this if your key has been shared.",
+			width = keyButtonWidth,
 		})
 
-		view:AddSimpleButton("Clear Local Data", function()
+		--Steal the Error colour from auth handler as we already access it here for status.. :)
+		view:AddTitle({ text = "Danger Zone", colour = AuthHandler.ERROR_COLOUR, rowBackground = false })
+
+		-- Welcome screen
+		addRow(
+			view,
+			"welcome",
+			"Welcome Screen",
+			"Show the welcome screen again the next time you open the Trading Post.",
+			true
+		)
+
+		addRowButton(view, "welcome", "Reset", function()
+			if Settings.set("seenWelcomeDialog", false) == false and Settings.get("seenWelcomeDialog") then
+				setStatus("Couldn't reset the welcome screen, try again once you've logged in.", AuthHandler.ERROR_COLOUR)
+				return
+			end
+
+			setStatus("The welcome screen will show next time you open the Trading Post.")
+		end, "Shows the welcome screen again next time.")
+
+		-- Clear local data
+		addRow(
+			view,
+			"clearData",
+			"Clear Local Data",
+			"Deletes your saved key and settings on this PC. Copy your key first if you want to use it again.",
+			true
+		)
+
+		addRowButton(view, "clearData", "Clear", function()
 			prettyui.Confirm.new(parent, {
 				title = "CLEAR LOCAL DATA",
 				height = 200,
@@ -97,26 +194,16 @@ function SettingsUI.init()
 
 					AuthHandler:clearLocalData(function(ok, problem)
 						if ok then
-							setStatus("Data cleared, please use the reconnect button below")
+							setStatus("Data cleared, please use the Reconnect button above.")
 						else
 							setStatus(problem)
 						end
 					end)
 				end,
 			})
-		end, { tooltip = "Deletes your saved key and settings on this PC." })
+		end, "Deletes your saved key and settings on this PC.")
 
-		view:AddSimpleButton("Reconnect", function()
-			setStatus("Reconnecting...")
-
-			AuthHandler:reconnect(function(ok, problem)
-				if ok then
-					setStatus("Connected to the Trading Post.")
-				else
-					setStatus(problem)
-				end
-			end)
-		end, { inline = true, tooltip = "Try connecting to the Trading Post server again." })
+		view:RefreshRowBackgrounds()
 
 		PofEvent.AuthChanged.Subscribe(SUBSCRIBER_ID, function(change)
 			setStatus(change.text, AuthHandler:getStatusColour())
