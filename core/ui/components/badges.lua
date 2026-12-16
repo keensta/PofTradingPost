@@ -1,3 +1,5 @@
+local AnimalTraits = require("core/models/animaltraits")
+
 local Badges = {}
 
 --[[
@@ -169,6 +171,9 @@ local function renderVertical(cell, labels, cellWidth, cellHeight, options)
 		if label == "No Trait" then
 			drawBadge(cell, label, x, y, styleOf(label, options, "blankTrait"), nil, VERTICAL_WIDTH, VERTICAL_HEIGHT)
 		else
+			local style = AnimalTraits.getTraitType(label)
+
+			options.style = style
 			drawBadge(cell, label, x, y, styleOf(label, options), nil, VERTICAL_WIDTH, VERTICAL_HEIGHT)
 		end
 
