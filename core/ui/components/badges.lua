@@ -203,7 +203,6 @@ local function renderEmpty(cell, cellWidth, cellHeight, options)
 
 	drawBadge(cell, text, x, y, styleOf(text, options, "blankTrait"))
 
-
 	-- prettyui.Text.new(cell, {
 	-- 	text = text,
 	-- 	x = x,

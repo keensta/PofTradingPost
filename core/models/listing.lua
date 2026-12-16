@@ -14,66 +14,66 @@ Listing.__index = Listing
 ]]
 
 Listing.Status = {
-    ACTIVE = "active",
-    COMPLETED = "completed",
+	ACTIVE = "active",
+	COMPLETED = "completed",
 }
 
 function Listing.new(data)
-    assert(data.animal, "Listing.new: animal is required")
+	assert(data.animal, "Listing.new: animal is required")
 
-    local self = setmetatable({}, Listing)
+	local self = setmetatable({}, Listing)
 
-    self.id = data.id
+	self.id = data.id
 
-    if getmetatable(data.animal) == Animal then
-        self.animal = data.animal
-    else
-        self.animal = Animal.fromData(data.animal)
-    end
+	if getmetatable(data.animal) == Animal then
+		self.animal = data.animal
+	else
+		self.animal = Animal.fromData(data.animal)
+	end
 
-    self.isMine = data.isMine == true
-    self.status = data.status or Listing.Status.ACTIVE
+	self.isMine = data.isMine == true
+	self.status = data.status or Listing.Status.ACTIVE
 
-    return self
+	return self
 end
 
 function Listing:toData()
-    return {
-        id = self.id,
-        animal = self.animal:toData(),
-        isMine = self.isMine,
-        status = self.status,
-    }
+	return {
+		id = self.id,
+		animal = self.animal:toData(),
+		isMine = self.isMine,
+		status = self.status,
+	}
 end
 
 function Listing.fromData(data)
-    return Listing.new(data)
+	return Listing.new(data)
 end
 
 function Listing:applyData(data)
-    self.animal = Animal.fromData(data.animal)
-    self.isMine = data.isMine == true
-    self.status = data.status or self.status
+	self.animal = Animal.fromData(data.animal)
+	self.isMine = data.isMine == true
+	self.status = data.status or self.status
 end
 
 function Listing:isActive()
-    return self.status == Listing.Status.ACTIVE
+	return self.status == Listing.Status.ACTIVE
 end
 
 function Listing:getQuantity()
-    return self.animal.quantity
+	return self.animal.quantity
 end
 
 function Listing:getPrice()
-    return self.animal.price
+	return self.animal.price
 end
 
 function Listing:toRow()
-    local row = self.animal:toRow()
+	local row = self.animal:toRow()
 
-    row.id = self.id
-    row.listing = self
-    return row
+	row.id = self.id
+	row.listing = self
+	return row
 end
 
 return Listing

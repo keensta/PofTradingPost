@@ -243,12 +243,9 @@ function OffersTable:renderTradeActions(cell, row, cellWidth, cellHeight)
 					OffersHandler:reverseAcceptance(offer.id, done)
 				end)
 			end,
-			busyOptions(
-				offer,
-				{
-					tooltip = "Undo the acceptance, the offer goes back to pending and the quantity back on the listing.",
-				}
-			)
+			busyOptions(offer, {
+				tooltip = "Undo the acceptance, the offer goes back to pending and the quantity back on the listing.",
+			})
 		)
 	end
 end

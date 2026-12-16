@@ -35,13 +35,11 @@ function ContentUI.init()
 
 			if seenWelcome == true then
 				TradingPostUI.toggle()
-			else 
+			else
 				local dialogParent = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP)
 
-				WelcomeUI.new(dialogParent, {
-				})
+				WelcomeUI.new(dialogParent, {})
 			end
-
 		end, { inline = false })
 
 		local statusText = view:AddText({

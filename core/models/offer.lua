@@ -19,43 +19,43 @@ Offer.__index = Offer
 ]]
 
 Offer.Status = {
-    PENDING = "pending",
-    ACCEPTED = "accepted",
-    REJECTED = "rejected",
-    VOIDED = "voided",
-    COMPLETED = "completed",
+	PENDING = "pending",
+	ACCEPTED = "accepted",
+	REJECTED = "rejected",
+	VOIDED = "voided",
+	COMPLETED = "completed",
 }
 
 function Offer.new(data)
-    local self = setmetatable({}, Offer)
+	local self = setmetatable({}, Offer)
 
-    self.id = data.id
-    self.listingId = data.listingId
-    self.isMine = data.isMine == true
-    self.buyerName = data.buyerName
-    self.sellerName = data.sellerName
-    self.amount = data.amount or 0
-    self.price = data.price or 0
-    self.status = data.status or Offer.Status.PENDING
+	self.id = data.id
+	self.listingId = data.listingId
+	self.isMine = data.isMine == true
+	self.buyerName = data.buyerName
+	self.sellerName = data.sellerName
+	self.amount = data.amount or 0
+	self.price = data.price or 0
+	self.status = data.status or Offer.Status.PENDING
 
-    return self
+	return self
 end
 
 function Offer:toData()
-    return {
-        id = self.id,
-        listingId = self.listingId,
-        isMine = self.isMine,
-        buyerName = self.buyerName,
-        sellerName = self.sellerName,
-        amount = self.amount,
-        price = self.price,
-        status = self.status,
-    }
+	return {
+		id = self.id,
+		listingId = self.listingId,
+		isMine = self.isMine,
+		buyerName = self.buyerName,
+		sellerName = self.sellerName,
+		amount = self.amount,
+		price = self.price,
+		status = self.status,
+	}
 end
 
 function Offer.fromData(data)
-    return Offer.new(data)
+	return Offer.new(data)
 end
 
 --[[
@@ -63,49 +63,49 @@ end
     anything else and they're hidden again.
 ]]
 function Offer:applyData(data)
-    self.listingId = data.listingId or self.listingId
-    self.isMine = data.isMine == true
-    self.amount = data.amount or self.amount
-    self.price = data.price or self.price
-    self.status = data.status or self.status
+	self.listingId = data.listingId or self.listingId
+	self.isMine = data.isMine == true
+	self.amount = data.amount or self.amount
+	self.price = data.price or self.price
+	self.status = data.status or self.status
 
-    if self.status ~= Offer.Status.ACCEPTED then
-        self.buyerName = nil
-        self.sellerName = nil
-    end
+	if self.status ~= Offer.Status.ACCEPTED then
+		self.buyerName = nil
+		self.sellerName = nil
+	end
 end
 
 function Offer:isPending()
-    return self.status == Offer.Status.PENDING
+	return self.status == Offer.Status.PENDING
 end
 
 function Offer:isAccepted()
-    return self.status == Offer.Status.ACCEPTED
+	return self.status == Offer.Status.ACCEPTED
 end
 
 function Offer:isCompleted()
-    return self.status == Offer.Status.COMPLETED
+	return self.status == Offer.Status.COMPLETED
 end
 
 function Offer:isCurrent()
-    return self:isPending() or self:isAccepted()
+	return self:isPending() or self:isAccepted()
 end
 
 function Offer:getTotal()
-    return self.price * self.amount
+	return self.price * self.amount
 end
 
 function Offer:toRow()
-    return {
-        id = self.id,
-        listingId = self.listingId,
-        buyerName = self.buyerName,
-        sellerName = self.sellerName,
-        amount = self.amount,
-        price = self.price,
-        status = self.status,
-        offer = self,
-    }
+	return {
+		id = self.id,
+		listingId = self.listingId,
+		buyerName = self.buyerName,
+		sellerName = self.sellerName,
+		amount = self.amount,
+		price = self.price,
+		status = self.status,
+		offer = self,
+	}
 end
 
 return Offer

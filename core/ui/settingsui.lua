@@ -165,7 +165,10 @@ function SettingsUI.init()
 
 		addRowButton(view, "welcome", "Reset", function()
 			if Settings.set("seenWelcomeDialog", false) == false and Settings.get("seenWelcomeDialog") then
-				setStatus("Couldn't reset the welcome screen, try again once you've logged in.", AuthHandler.ERROR_COLOUR)
+				setStatus(
+					"Couldn't reset the welcome screen, try again once you've logged in.",
+					AuthHandler.ERROR_COLOUR
+				)
 				return
 			end
 

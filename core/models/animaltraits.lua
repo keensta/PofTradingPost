@@ -117,7 +117,7 @@ local RULES = {
 	{ "Wincy", S123, SPIDER },
 	{ "Young at Heart", S1, ALL },
 }
-
+--TODO Sort out which trait should be what. 
 local TRAIT_TYPES = {
 	["Baroo"] = "positiveTrait",
 	["Baroo Baroo"] = "negativeTrait",

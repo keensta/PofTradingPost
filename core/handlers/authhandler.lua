@@ -30,34 +30,34 @@ local API = require("core/data/api")
 ]]
 
 local AuthHandler = {
-    status = "waiting",
-    message = nil,
-    connecting = false,
+	status = "waiting",
+	message = nil,
+	connecting = false,
 }
 
 AuthHandler.Status = {
-    WAITING = "waiting",       
-    CONNECTING = "connecting",
-    CONNECTED = "connected",
-    BAD_KEY = "badKey",     
-    OFFLINE = "offline",
-    NO_PERMISSION = "noPermission",
+	WAITING = "waiting",
+	CONNECTING = "connecting",
+	CONNECTED = "connected",
+	BAD_KEY = "badKey",
+	OFFLINE = "offline",
+	NO_PERMISSION = "noPermission",
 }
 
 local STATUS_TEXT = {
-    waiting = "Waiting for your player details...",
-    connecting = "Connecting to the Trading Post...",
-    connected = "Connected to the Trading Post.",
-    badKey = "Your secret key wasn't accepted. Enter the right one below.",
-    offline = "Can't reach the Trading Post server, will try again shortly.",
-    noPermission = "POF Trading Post needs the tracking and HTTP permissions enabled.",
+	waiting = "Waiting for your player details...",
+	connecting = "Connecting to the Trading Post...",
+	connected = "Connected to the Trading Post.",
+	badKey = "Your secret key wasn't accepted. Enter the right one below.",
+	offline = "Can't reach the Trading Post server, will try again shortly.",
+	noPermission = "POF Trading Post needs the tracking and HTTP permissions enabled.",
 }
 
 local STATUS_COLOURS = {
-    connected = 0x5FD35FFF,  -- green
-    badKey = 0xFFA040FF,     -- orange
-    waiting = 0x5AA9FFFF,    -- blue
-    connecting = 0x5AA9FFFF, -- blue
+	connected = 0x5FD35FFF, -- green
+	badKey = 0xFFA040FF, -- orange
+	waiting = 0x5AA9FFFF, -- blue
+	connecting = 0x5AA9FFFF, -- blue
 }
 
 AuthHandler.ERROR_COLOUR = 0xE05050FF -- red
@@ -65,194 +65,194 @@ AuthHandler.ERROR_COLOUR = 0xE05050FF -- red
 local SUBSCRIBER_ID = "pofTradingPost_authHandler"
 
 local function setStatus(status, message)
-    AuthHandler.status = status
-    AuthHandler.message = message
+	AuthHandler.status = status
+	AuthHandler.message = message
 
-    PofEvent.AuthChanged.Fire({
-        ready = status == AuthHandler.Status.CONNECTED,
-        status = status,
-        text = AuthHandler:getStatusText(),
-    })
+	PofEvent.AuthChanged.Fire({
+		ready = status == AuthHandler.Status.CONNECTED,
+		status = status,
+		text = AuthHandler:getStatusText(),
+	})
 end
 
 function AuthHandler:canReconnect()
-    return self.status ~= self.Status.CONNECTED and not self.connecting
+	return self.status ~= self.Status.CONNECTED and not self.connecting
 end
 
 function AuthHandler:init()
-    PofEvent.PlayerReady.Subscribe(SUBSCRIBER_ID, function()
-        self:connect()
-    end)
+	PofEvent.PlayerReady.Subscribe(SUBSCRIBER_ID, function()
+		self:connect()
+	end)
 
-    if not Plugin.HasPermission(PluginPermissions.trackingAccess) then
-        setStatus(self.Status.NO_PERMISSION)
-    end
+	if not Plugin.HasPermission(PluginPermissions.trackingAccess) then
+		setStatus(self.Status.NO_PERMISSION)
+	end
 end
 
 function AuthHandler:isReady()
-    return self.status == self.Status.CONNECTED
+	return self.status == self.Status.CONNECTED
 end
 
 function AuthHandler:getStatus()
-    return self.status
+	return self.status
 end
 
 function AuthHandler:getStatusText()
-    return self.message or STATUS_TEXT[self.status] or ""
+	return self.message or STATUS_TEXT[self.status] or ""
 end
 
 function AuthHandler:getStatusColour(status)
-    return STATUS_COLOURS[status or self.status] or self.ERROR_COLOUR
+	return STATUS_COLOURS[status or self.status] or self.ERROR_COLOUR
 end
 
 function AuthHandler:connect(onDone)
-    onDone = onDone or function() end
+	onDone = onDone or function() end
 
-    if self.connecting then
-        onDone(false, "Already connecting.")
-        return
-    end
+	if self.connecting then
+		onDone(false, "Already connecting.")
+		return
+	end
 
-    if not PlayerData.isReady() then
-        setStatus(self.Status.WAITING)
-        onDone(false, STATUS_TEXT.waiting)
-        return
-    end
+	if not PlayerData.isReady() then
+		setStatus(self.Status.WAITING)
+		onDone(false, STATUS_TEXT.waiting)
+		return
+	end
 
-    if not Plugin.HasPermission(PluginPermissions.httpAccess) then
-        setStatus(self.Status.NO_PERMISSION)
-        onDone(false, STATUS_TEXT.noPermission)
-        return
-    end
+	if not Plugin.HasPermission(PluginPermissions.httpAccess) then
+		setStatus(self.Status.NO_PERMISSION)
+		onDone(false, STATUS_TEXT.noPermission)
+		return
+	end
 
-    self.connecting = true
-    setStatus(self.Status.CONNECTING)
+	self.connecting = true
+	setStatus(self.Status.CONNECTING)
 
-    local key = Settings.get("secretKey")
+	local key = Settings.get("secretKey")
 
-    if key == nil or key == "" then
-        self:register(onDone)
-    else
-        self:startSession(onDone)
-    end
+	if key == nil or key == "" then
+		self:register(onDone)
+	else
+		self:startSession(onDone)
+	end
 end
 
 -- No saved key, the server makes a new player and gives us their key.
 function AuthHandler:register(onDone)
-    API.register(PlayerData.getName(), function(ok, data)
-        self.connecting = false
+	API.register(PlayerData.getName(), function(ok, data)
+		self.connecting = false
 
-        if ok and data.secretKey ~= nil then
-            Settings.set("secretKey", data.secretKey)
-            Settings.set("keyRegistered", true)
-            setStatus(self.Status.CONNECTED)
-            onDone(true)
-        else
-            setStatus(self.Status.OFFLINE, data)
-            onDone(false, data)
-        end
-    end)
+		if ok and data.secretKey ~= nil then
+			Settings.set("secretKey", data.secretKey)
+			Settings.set("keyRegistered", true)
+			setStatus(self.Status.CONNECTED)
+			onDone(true)
+		else
+			setStatus(self.Status.OFFLINE, data)
+			onDone(false, data)
+		end
+	end)
 end
 
 function AuthHandler:startSession(onDone)
-    API.session(PlayerData.getName(), function(ok, data, code)
-        if ok then
-            self.connecting = false
-            Settings.set("keyRegistered", true)
-            setStatus(self.Status.CONNECTED)
-            onDone(true)
-        elseif code == 401 then
-            --[[ 
+	API.session(PlayerData.getName(), function(ok, data, code)
+		if ok then
+			self.connecting = false
+			Settings.set("keyRegistered", true)
+			setStatus(self.Status.CONNECTED)
+			onDone(true)
+		elseif code == 401 then
+			--[[ 
                 Don't register again here, that would make a brand new player and lose their listings.
                 The player either enters the right key or uses Clear Local Data to start fresh.
             ]]
-            self.connecting = false
-            setStatus(self.Status.BAD_KEY)
-            onDone(false, STATUS_TEXT.badKey)
-        else
-            self.connecting = false
-            setStatus(self.Status.OFFLINE, data)
-            onDone(false, data)
-        end
-    end)
+			self.connecting = false
+			setStatus(self.Status.BAD_KEY)
+			onDone(false, STATUS_TEXT.badKey)
+		else
+			self.connecting = false
+			setStatus(self.Status.OFFLINE, data)
+			onDone(false, data)
+		end
+	end)
 end
 
 -- Settings page "Set SecretKey" save the key the player typed in and try it.
 function AuthHandler:useKey(key, onDone)
-    onDone = onDone or function() end
-    key = key and key:gsub("^%s+", ""):gsub("%s+$", "") or ""
+	onDone = onDone or function() end
+	key = key and key:gsub("^%s+", ""):gsub("%s+$", "") or ""
 
-    if key == "" then
-        onDone(false, "Enter your secret key first.")
-        return
-    end
+	if key == "" then
+		onDone(false, "Enter your secret key first.")
+		return
+	end
 
-    local currentKey = Settings.get("secretKey")
+	local currentKey = Settings.get("secretKey")
 
-    if currentKey ~= "" and currentKey ~= key then
-        Settings.set("previousSecretKey", currentKey)
-    end
+	if currentKey ~= "" and currentKey ~= key then
+		Settings.set("previousSecretKey", currentKey)
+	end
 
-    if not Settings.set("secretKey", key) and Settings.get("secretKey") ~= key then
-        onDone(false, "Couldn't save the key, try again once you're logged in.")
-        return
-    end
+	if not Settings.set("secretKey", key) and Settings.get("secretKey") ~= key then
+		onDone(false, "Couldn't save the key, try again once you're logged in.")
+		return
+	end
 
-    self:connect(onDone)
+	self:connect(onDone)
 end
 
 -- Settings page "New Key" server makes a new key, the old one stops working.
 function AuthHandler:rotateKey(onDone)
-    onDone = onDone or function() end
+	onDone = onDone or function() end
 
-    if not self:isReady() then
-        onDone(false, "Connect to the Trading Post first.")
-        return
-    end
+	if not self:isReady() then
+		onDone(false, "Connect to the Trading Post first.")
+		return
+	end
 
-    API.rotateKey(function(ok, data)
-        if not ok then
-            onDone(false, data)
-            return
-        end
+	API.rotateKey(function(ok, data)
+		if not ok then
+			onDone(false, data)
+			return
+		end
 
-        Settings.set("previousSecretKey", Settings.get("secretKey"))
-        Settings.set("secretKey", data.secretKey)
+		Settings.set("previousSecretKey", Settings.get("secretKey"))
+		Settings.set("secretKey", data.secretKey)
 
-        onDone(true, data.secretKey)
-    end)
+		onDone(true, data.secretKey)
+	end)
 end
 
 function AuthHandler:clearLocalData(onDone)
-    onDone = onDone or function() end
+	onDone = onDone or function() end
 
-    if self.connecting then
-        onDone(false, "Still connecting, try again in a moment.")
-        return
-    end
+	if self.connecting then
+		onDone(false, "Still connecting, try again in a moment.")
+		return
+	end
 
-    if not Settings.clearAll() then
-        onDone(false, "Couldn't clear your data, try again once you're logged in.")
-        return
-    end
+	if not Settings.clearAll() then
+		onDone(false, "Couldn't clear your data, try again once you're logged in.")
+		return
+	end
 
-    setStatus(self.Status.OFFLINE, "Local data cleared. Press Reconnect to connect again.")
-    onDone(true)
+	setStatus(self.Status.OFFLINE, "Local data cleared. Press Reconnect to connect again.")
+	onDone(true)
 end
 
 function AuthHandler:reconnect(onDone)
-    onDone = onDone or function() end
+	onDone = onDone or function() end
 
-    if self.connecting then
-        onDone(false, "Already connecting, give it a moment.")
-        return
-    end
+	if self.connecting then
+		onDone(false, "Already connecting, give it a moment.")
+		return
+	end
 
-    self:connect(onDone)
+	self:connect(onDone)
 end
 
 function AuthHandler:shutdown()
-    PofEvent.PlayerReady.Unsubscribe(SUBSCRIBER_ID)
+	PofEvent.PlayerReady.Unsubscribe(SUBSCRIBER_ID)
 end
 
 return AuthHandler

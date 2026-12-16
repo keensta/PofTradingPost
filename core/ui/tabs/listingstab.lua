@@ -432,17 +432,18 @@ end
 	Refresh button (TradingPostUI). Same as Apply on what's already showing, but skips the cache.
 ]]
 function ListingsTab:refresh()
-    self:loadVariants()
+	self:loadVariants()
 
-    if self.appliedType == nil or not AuthHandler:isReady() then return end
+	if self.appliedType == nil or not AuthHandler:isReady() then
+		return
+	end
 
-    self:setMessage("Loading " .. self.appliedType .. "...")
+	self:setMessage("Loading " .. self.appliedType .. "...")
 
-    ListingsHandler:loadVariant(self.appliedType, function(ok, problem)
-        self:setMessage(ok and "" or problem)
-    end, true)
+	ListingsHandler:loadVariant(self.appliedType, function(ok, problem)
+		self:setMessage(ok and "" or problem)
+	end, true)
 end
-
 
 -- Takes the applied type's listings, filters by age / trait, sorts them and puts them in the table.
 function ListingsTab:showApplied()
