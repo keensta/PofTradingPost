@@ -19,6 +19,14 @@ function WelcomeDialog.new(parent, options)
 	return self
 end
 
+local function addBulletPoint(window, text)
+	window:AddText({
+		text = "•" .. text,
+        marginTop = 4,
+        font = id.Font.MUSEO_SANS_13PT_REGULAR,
+	})
+end
+
 function WelcomeDialog:build(parent)
 	self.dialog = prettyui.Dialog.new(parent, {
 		categoryID = "auto",
@@ -33,7 +41,6 @@ function WelcomeDialog:build(parent)
                 text = "Introduction",
                 alignHorizontal = ui.AlignMode.CENTRE,
             })
-            
 
             window:AddText({
                 text = "Welcome to POF Trading Post! This plugin lets you list Player-Owned Farm "
@@ -54,37 +61,22 @@ function WelcomeDialog:build(parent)
 			})
 
 			window:AddText({
-				text = "Listings and offers are stored on the POF Trading Post server at "
-					.. "keensta-plugins.fyi "
-					.. "It checks for updates every 3 minutes while the interface is open."
-                    .. "This is to help reduce any unneeded components running and affecting your play."
-                    .. " So check in regularly to see any changes to your listings/offers.",
+				text = "The plugin only stores information that is needed for it to operate "
+					.. "this data is updated/sent/received every 3 minutes while the interface is open. "
+					.. "below is a list of data and information the plugin uses and may send."
 			})
 
-			window:AddText({
-				text = "The first time you use the plugin, the server creates a secret key for your "
-					.. "account. It's saved in Settings, and you can use it to link another device. "
-					.. "Keep it private, because anyone with your key can manage your listings.",
-			})
-
-			window:AddText({
-				text = "Other players never see your name while browsing. Names are only shared "
-					.. "between the buyer and seller once an offer has been accepted.",
-			})
-
-			window:AddText({
-				text = "Completed and cancelled listings are deleted after 7 days. Your display "
-					.. "name is deleted 2 months after you last used the plugin.",
-			})
-
-            window:AddText({
-                text = "Of course you're more then welcome to use the Contact page on keensta-plugin.fyi to request"
-                    .. " your data to be deleted earlier if that's what you wish."
-            })
-
+			addBulletPoint(window, "The server is ran and maintained by keensta and is situated in the UK")
+			
+			addBulletPoint(window, "On first use the server generates a secret key for you, DO NOT share it")
+			addBulletPoint(window, "Display Name is stored against the key and is only shared at the final stage of trades")
+			addBulletPoint(window, "Display Name & Secret Key are deleted after 2 months of inactive use")
+			addBulletPoint(window, "Completed and Cancelled listings are deleted after 7 days")
+			addBulletPoint(window, "Use Contact page on keensta-plugins.fyi to request deletion of data")
+			addBulletPoint(window, "Plugin info found at keensta-plugins.fyi")
             
             window:AddText({
-                text = "For a more indepth TOS visit the Plugins MOD.io page.",
+                text = "For a more indepth TOS visit the Plugins mod.io page.",
                 colour =  0xAFA27FFF,
                 marginTop = 10,
                 font = id.Font.MUSEO_SANS_11PT_REGULAR,
