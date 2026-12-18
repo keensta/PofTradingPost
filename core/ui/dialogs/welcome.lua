@@ -35,8 +35,7 @@ function WelcomeDialog:build(parent)
 		height = DIALOG_HEIGHT,
 		hideCloseButton = true,
 		content = function(window)
-			-- TODO: welcome content
-
+			
 			window:AddTitle({
 				text = "Introduction",
 				alignHorizontal = ui.AlignMode.CENTRE,

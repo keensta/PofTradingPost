@@ -23,11 +23,6 @@ local OFFERS_DIALOG_WIDTH = 760
 local OFFERS_DIALOG_HEIGHT = 460
 local OFFERS_TABLE_HEIGHT = 330
 
---TODO: SWITCH TO USING Animal:getTraitList
-local function traitList(animal)
-	return { animal.traits[1], animal.traits[2], animal.traits[3] }
-end
-
 function ManageTab.new(pageLayer, options)
 	options = options or {}
 
@@ -202,7 +197,7 @@ function ManageTab:buildGrid()
 				render = function(cell, row, cellWidth, cellHeight)
 					Badges.render(
 						cell,
-						traitList(row.animal),
+						row.animal:getTraitList(),
 						cellWidth,
 						cellHeight,
 						{ emptyText = "No Traits", style = "positiveTrait", direction = "vertical" }
