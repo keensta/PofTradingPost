@@ -9,13 +9,12 @@ local API = require("core/data/api")
     Gets the player connected to the API.
 
     Once PlayerData knows who you are (PlayerReady Event fired in player.lua):
-    - No saved secret key - POST /auth/register with just the display name. The server creates a new player
-      and hands back a new key, which we save. This is how every player gets their key the first time they use the plugin.
+    - No saved secret key - nothing is sent. The player gets a key from keensta-plugins.fyi/account (Discord login)
+      and enters it in Settings. One key per RuneScape account, up to 3 per Discord account.
 
       The tracking ID is NEVER sent to the server, it's only used locally to keep each account's settings apart
-      (core/data/settings.lua). So the secret key is the only thing that ties you to your listings, on a new PC
-      (formatted pc, PDB gets wiped etc) the player has to enter the key from their other device in Settings,
-      otherwise they'd just be registered as a brand new player.
+      (core/data/settings.lua). So the secret key is the only thing that ties you to your listings. If it's lost
+      the player can regenerate it on the website and keep their listings.
 
       Might add a potental admin plugin to use personally to help recover listings or remove listings that a lost player owned
       though this might be useless if we just make the Database clear old listings after a set time? We shall see. 
@@ -39,6 +38,7 @@ AuthHandler.Status = {
 	WAITING = "waiting",
 	CONNECTING = "connecting",
 	CONNECTED = "connected",
+	NO_KEY = "noKey",
 	BAD_KEY = "badKey",
 	OFFLINE = "offline",
 	NO_PERMISSION = "noPermission",
@@ -48,13 +48,15 @@ local STATUS_TEXT = {
 	waiting = "Waiting for your player details...",
 	connecting = "Connecting to the Trading Post...",
 	connected = "Connected to the Trading Post.",
-	badKey = "Your secret key wasn't accepted. Enter the right one below.",
+	noKey = "Get your secret key at keensta-plugins.fyi/account, then enter it in Settings.",
+	badKey = "Your secret key wasn't accepted. Enter the right one in Settings, or make a new one at keensta-plugins.fyi/account.",
 	offline = "Can't reach the Trading Post server, will try again shortly.",
 	noPermission = "POF Trading Post needs the tracking and HTTP permissions enabled.",
 }
 
 local STATUS_COLOURS = {
 	connected = 0x5FD35FFF, -- green
+	noKey = 0xFFA040FF, -- orange
 	badKey = 0xFFA040FF, -- orange
 	waiting = 0x5AA9FFFF, -- blue
 	connecting = 0x5AA9FFFF, -- blue
@@ -125,33 +127,17 @@ function AuthHandler:connect(onDone)
 		return
 	end
 
-	self.connecting = true
-	setStatus(self.Status.CONNECTING)
-
 	local key = Settings.get("secretKey")
 
 	if key == nil or key == "" then
-		self:register(onDone)
-	else
-		self:startSession(onDone)
+		setStatus(self.Status.NO_KEY)
+		onDone(false, STATUS_TEXT.noKey)
+		return
 	end
-end
 
--- No saved key, the server makes a new player and gives us their key.
-function AuthHandler:register(onDone)
-	API.register(PlayerData.getName(), function(ok, data)
-		self.connecting = false
-
-		if ok and data.secretKey ~= nil then
-			Settings.set("secretKey", data.secretKey)
-			Settings.set("keyRegistered", true)
-			setStatus(self.Status.CONNECTED)
-			onDone(true)
-		else
-			setStatus(self.Status.OFFLINE, data)
-			onDone(false, data)
-		end
-	end)
+	self.connecting = true
+	setStatus(self.Status.CONNECTING)
+	self:startSession(onDone)
 end
 
 function AuthHandler:startSession(onDone)
@@ -162,10 +148,7 @@ function AuthHandler:startSession(onDone)
 			setStatus(self.Status.CONNECTED)
 			onDone(true)
 		elseif code == 401 then
-			--[[ 
-                Don't register again here, that would make a brand new player and lose their listings.
-                The player either enters the right key or uses Clear Local Data to start fresh.
-            ]]
+			-- Wrong key, or it was regenerated on the website. The player enters the right one in Settings.
 			self.connecting = false
 			setStatus(self.Status.BAD_KEY)
 			onDone(false, STATUS_TEXT.badKey)
@@ -236,7 +219,7 @@ function AuthHandler:clearLocalData(onDone)
 		return
 	end
 
-	setStatus(self.Status.OFFLINE, "Local data cleared. Press Reconnect to connect again.")
+	setStatus(self.Status.NO_KEY)
 	onDone(true)
 end
 

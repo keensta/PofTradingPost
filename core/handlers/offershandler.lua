@@ -365,7 +365,6 @@ local function runOfferAction(self, offerID, apiCall, onSuccess, onDone)
 	end)
 end
 
---TODO Still finish off implementing the counter offer price bit into this function now the UI displays and passes it.
 function OffersHandler:newOffer(listing, amount, price, onDone)
 	amount = math.tointeger(amount)
 
