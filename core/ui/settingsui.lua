@@ -40,6 +40,22 @@ local function addRow(view, group, label, description, beside)
 	return descriptionText
 end
 
+local function addRowCheckbox(view, group, text, selected, action, tooltip)
+	return view:AddCheckboxButton({
+		{ text = text, selected = selected, tooltip = tooltip },
+	}, {
+		inline = true,
+		x = -(CONTROL_WIDTH + VIEW_PADDING),
+		xAnchor = 1,
+		offsetY = CONTROL_OFFSET_Y,
+		width = CONTROL_WIDTH,
+		rowBackgroundGroup = group,
+		onChange = function(_, _, _, isSelected)
+			action(isSelected)
+		end,
+	})
+end
+
 local function addRowButton(view, group, text, action, tooltip)
 	return view:AddSimpleButton(text, action, {
 		inline = true,
@@ -93,12 +109,28 @@ function SettingsUI.init()
 			end)
 		end, "Try connecting to the Trading Post server again.")
 
+		--Colour Blind
+		addRow(
+			view,
+			"colourBlind",
+			"Colour Blind Mode",
+			"Switchs Red and Green to better colours",
+			true
+		)
+
+		local colourBlindBox
+		colourBlindBox = addRowCheckbox(view, "colourBlind", "Enabled", Settings.get("colourBlind"), function(selected)
+			Settings.set("colourBlind", selected)
+
+			colourBlindBox:SetSelected("Enabled", Settings.get("colourBlind"), false)
+		end, "Turn on Colour blind mode")
+
 		-- Secret key
 		addRow(
 			view,
 			"secretKey",
 			"Secret Key",
-			"Your secret key is generated the first time you use the Trading Post. It's sent to the API to confirm your identity, do not share it with anyone else. Using another PC? Copy the key here and enter it on the other one."
+			"Log in with Discord at keensta-plugins.fyi/account to get your secret key, then enter it here. Use a different key for each RuneScape account. It's sent to the API to confirm your identity, do not share it with anyone else. Lost it? Regenerate it on the website, your listings are kept."
 		)
 
 		local keySection = view:AddCollapseButton("Show Secret Key", {
@@ -180,15 +212,16 @@ function SettingsUI.init()
 			view,
 			"clearData",
 			"Clear Local Data",
-			"Deletes your saved key and settings on this PC. Copy your key first if you want to use it again.",
+			"Deletes your saved key and settings on this PC. Copy your key first, or regenerate it at keensta-plugins.fyi/account later.",
 			true
 		)
 
 		addRowButton(view, "clearData", "Clear", function()
 			prettyui.Confirm.new(parent, {
+				categoryID = "auto",
 				title = "CLEAR LOCAL DATA",
 				height = 200,
-				body = "This deletes your saved secret key from this PC. If your account still exists on the server you will need your key to get back in, copy it first. This can't be undone.",
+				body = "This deletes your saved secret key from this PC. You will need a key to get back in, copy it first or regenerate it at keensta-plugins.fyi/account. This can't be undone.",
 				confirmLabel = "Clear",
 				confirmVariant = "negative",
 				onConfirm = function()
@@ -197,7 +230,7 @@ function SettingsUI.init()
 
 					AuthHandler:clearLocalData(function(ok, problem)
 						if ok then
-							setStatus("Data cleared, please use the Reconnect button above.")
+							setStatus("Data cleared. Enter a secret key to connect again.")
 						else
 							setStatus(problem)
 						end

@@ -115,7 +115,7 @@ end
 
 function OffersTable:openConfirm(options)
 	self:closeConfirm()
-
+	options.categoryID = "auto"
 	self.confirm = prettyui.Confirm.new(self.dialogParent, options)
 end
 
