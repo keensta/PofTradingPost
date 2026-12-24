@@ -40,6 +40,22 @@ local function addRow(view, group, label, description, beside)
 	return descriptionText
 end
 
+local function addRowCheckbox(view, group, text, selected, action, tooltip)
+	return view:AddCheckboxButton({
+		{ text = text, selected = selected, tooltip = tooltip },
+	}, {
+		inline = true,
+		x = -(CONTROL_WIDTH + VIEW_PADDING),
+		xAnchor = 1,
+		offsetY = CONTROL_OFFSET_Y,
+		width = CONTROL_WIDTH,
+		rowBackgroundGroup = group,
+		onChange = function(_, _, _, isSelected)
+			action(isSelected)
+		end,
+	})
+end
+
 local function addRowButton(view, group, text, action, tooltip)
 	return view:AddSimpleButton(text, action, {
 		inline = true,
@@ -92,6 +108,22 @@ function SettingsUI.init()
 				end
 			end)
 		end, "Try connecting to the Trading Post server again.")
+
+		--Colour Blind
+		addRow(
+			view,
+			"colourBlind",
+			"Colour Blind Mode",
+			"Switchs Red and Green to better colours",
+			true
+		)
+
+		local colourBlindBox
+		colourBlindBox = addRowCheckbox(view, "colourBlind", "Enabled", Settings.get("colourBlind"), function(selected)
+			Settings.set("colourBlind", selected)
+
+			colourBlindBox:SetSelected("Enabled", Settings.get("colourBlind"), false)
+		end, "Turn on Colour blind mode")
 
 		-- Secret key
 		addRow(
@@ -186,6 +218,7 @@ function SettingsUI.init()
 
 		addRowButton(view, "clearData", "Clear", function()
 			prettyui.Confirm.new(parent, {
+				categoryID = "auto",
 				title = "CLEAR LOCAL DATA",
 				height = 200,
 				body = "This deletes your saved secret key from this PC. You will need a key to get back in, copy it first or regenerate it at keensta-plugins.fyi/account. This can't be undone.",

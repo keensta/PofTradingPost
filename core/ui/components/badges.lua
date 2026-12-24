@@ -1,4 +1,5 @@
 local AnimalTraits = require("core/models/animaltraits")
+local Settings = require("core/data/settings")
 
 local Badges = {}
 
@@ -7,6 +8,9 @@ local Badges = {}
 
     prettyui doesn't have a badges component so these are built from prettyui.NewComponent so they get
     prettyuis component ID handling
+
+	Docs for if anyone wishes to take these and use for there own project you can copy and drop this file 
+	into your plugin. and use the below method to get badges. By only changing some minimal stuff. 
 
     Badges.render(cell, labels, cellWidth, cellHeight, options)
         labels    - list of strings
@@ -79,6 +83,35 @@ Badges.STYLES = {
 	},
 }
 
+local BLUE = {
+	fill = 0x14202EFF,
+	border = 0x3A6EA5FF,
+	text = 0x8CC4F5FF,
+}
+
+local ORANGE = {
+	fill = 0x2B1A14FF,
+	border = 0x8A4A30FF,
+	text = 0xF0A27CFF,
+}
+
+Badges.COLOUR_BLIND_STYLES = {
+	positiveTrait = BLUE,
+	buying = BLUE,
+	negativeTrait = ORANGE,
+	selling = ORANGE,
+	bad = ORANGE,
+}
+
+-- Checked on every call so toggling the setting applies on the next render
+function Badges.getStyle(name)
+	if Settings.get("colourBlind") then
+		return Badges.COLOUR_BLIND_STYLES[name] or Badges.STYLES[name]
+	end
+
+	return Badges.STYLES[name]
+end
+
 local function measure(text)
 	local succeeded, width = pcall(function()
 		return config.Font.MUSEO_SANS_13PT_REGULAR:GetStringWidth(text, false)
@@ -141,7 +174,7 @@ end
 local function styleOf(label, options, forceStyle)
 	local styleKey = forceStyle or (options.styleFor and options.styleFor(label)) or options.style or "positiveTrait"
 
-	return Badges.STYLES[styleKey] or Badges.STYLES.positiveTrait
+	return Badges.getStyle(styleKey) or Badges.getStyle("positiveTrait")
 end
 
 local function renderVertical(cell, labels, cellWidth, cellHeight, options)
