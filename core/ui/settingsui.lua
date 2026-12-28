@@ -183,6 +183,12 @@ function SettingsUI.init()
 			width = keyButtonWidth,
 		})
 
+		--Optional Method for non discord people if they didn't read welcome message parts
+		view:AddText({
+			text = "If you don't have a discord account you can reach out to IGN:Keensta for help this " ..
+				"a case by case basis and I strongly recommend creating a discord acount first. "
+		})
+
 		--Steal the Error colour from auth handler as we already access it here for status.. :)
 		view:AddTitle({ text = "Danger Zone", colour = AuthHandler.ERROR_COLOUR, rowBackground = false })
 
