@@ -333,6 +333,7 @@ function ManageTab:openOffersDialog(listing)
 	self.offersListingId = listing.id
 
 	self.offersDialog = prettyui.Dialog.new(self.dialogParent, {
+		categoryID = "auto",
 		title = "Offers - " .. listing.animal.variant,
 		width = OFFERS_DIALOG_WIDTH,
 		height = OFFERS_DIALOG_HEIGHT,
@@ -400,7 +401,7 @@ end
 
 function ManageTab:openConfirm(options)
 	self:closeConfirm()
-
+	options.categoryID = "auto"
 	self.confirm = prettyui.Confirm.new(self.dialogParent, options)
 end
 

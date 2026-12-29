@@ -82,26 +82,26 @@ end
 local function buildTabFor(page, value)
 	destroyOldTab()
 
-	local root = ui.Layer.new(page.content)
-	root:SetPos(0, 0)
-	root:SetSize(0, 0, 1.0, 1.0)
-	root.clickthrough = true
+	local view = prettyui.SimpleView.new(page.content, {
+		width = 0,
+		height = 0,
+		widthAnchor = 1.0,
+		heightAnchor = 1.0,
+		scrollable = false,
+	})
 
-	local pageWidth = root.width or page.content.width
-	local pageHeight = root.height or page.content.height
+	TradingPostUI.activeTab = view
+	TradingPostUI.activeTabValue = value
 
 	local TabClass = TAB_CLASSES[value]
 
 	if TabClass ~= nil then
-		TradingPostUI.activeTabObject = TabClass.new(root, {
-			width = pageWidth,
-			height = pageHeight,
+		TradingPostUI.activeTabObject = TabClass.new(view.content, {
+			width = view.width,
+			height = view.height,
 			dialogParent = TradingPostUI.parent,
 		})
 	end
-
-	TradingPostUI.activeTab = root
-	TradingPostUI.activeTabValue = value
 end
 
 local function buildTab(_, _, value, page)

@@ -67,11 +67,12 @@ function WelcomeDialog:build(parent)
 
 			addBulletPoint(window, "The server is ran and maintained by keensta and is situated in the UK")
 
-			addBulletPoint(window, "On first use the server generates a secret key for you, DO NOT share it")
+			addBulletPoint(window, "Get your secret key by logging in with Discord at keensta-plugins.fyi/account, DO NOT share it")
 			addBulletPoint(
 				window,
 				"Display Name is stored against the key and is only shared at the final stage of trades"
 			)
+			addBulletPoint(window, "Your Discord ID is stored against your keys and is never shared with other players")
 			addBulletPoint(window, "Display Name & Secret Key are deleted after 2 months of inactive use")
 			addBulletPoint(window, "Completed and Cancelled listings are deleted after 7 days")
 			addBulletPoint(window, "Use Contact page on keensta-plugins.fyi to request deletion of data")

@@ -5,7 +5,7 @@ local Settings = require("core/data/settings")
     Every call to the Dart backend lives here. Handlers call these never HTTPRequest directly.
 
     Base URL is "urls.api" in plugin.json. Needs the httpAccess permission.
-    Every request except register sends the X-Secret-Key header.
+    Every request sends the X-Secret-Key header.
 
     All functions take onDone(ok, data, statusCode):
         ok = true  - data is the decoded JSON response
@@ -121,7 +121,7 @@ local function send(job)
 
 	local key = Settings.get("secretKey")
 
-	if not job.options.noKey and (key == nil or key == "") then
+	if key == nil or key == "" then
 		finishJob(job, false, "No secret key yet. Check the Trading Post settings page.", 401)
 		return
 	end
@@ -136,9 +136,7 @@ local function send(job)
 
 		req:AddHeader("Content-Type", "application/json")
 
-		if not job.options.noKey then
-			req:AddHeader(SECRET_KEY_HEADER, key)
-		end
+		req:AddHeader(SECRET_KEY_HEADER, key)
 
 		local function onComplete(finished)
 			local handled, err = pcall(handleResponse, job, finished)
@@ -191,11 +189,9 @@ end
     method  - "GET" or "POST" (the client's HTTPRequest has no PUT / DELETE)
     path    - e.g. "/listings/mine"
     body    - table to send as JSON (POST only), or nil
-    options - { noKey = true } for /auth/register
 ]]
-local function request(method, path, body, onDone, options)
+local function request(method, path, body, onDone)
 	onDone = onDone or function() end
-	options = options or {}
 
 	-- Same GET already in flight or waiting? Share it instead of sending twice.
 	if method == "GET" then
@@ -216,7 +212,6 @@ local function request(method, path, body, onDone, options)
 		method = method,
 		path = path,
 		body = body,
-		options = options,
 		callbacks = { onDone },
 		done = false,
 	}
@@ -251,14 +246,6 @@ function Api.pending()
 end
 
 -- Auth -------------------------------------------------------------------------------
-
---[[ 
-    First start with no saved key. The server makes a new player and sends back { secretKey }.
-    No tracking ID is ever sent. The secret key is the only thing that identifies a player. 
-]]
-function Api.register(displayName, onDone)
-	request("POST", "/auth/register", { displayName = displayName }, onDone, { noKey = true })
-end
 
 -- Every start-up: checks the key and keeps the display name current. 401 = bad key.
 function Api.session(displayName, onDone)
