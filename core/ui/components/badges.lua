@@ -47,10 +47,20 @@ Badges.STYLES = {
 		border = 0x7A3030FF,
 		text = 0xE58A8AFF,
 	},
+	neturalTrait = {
+		fill = 0x3B3833DA,
+		border = 0x3A363145,
+		text = 0x8A847845,
+	},
+	achivementTrait = {
+		fill = 0xB471C5DC,
+		border = 0x33243663,
+		text = 0xE58A8AD0,
+	},
 	blankTrait = {
 		fill = 0x1C1A1745,
 		border = 0x3A363145,
-		text = 0x8A847845,
+		text = 0xCCC9C279,
 	},
 	neutral = {
 		fill = 0x221D17FF,

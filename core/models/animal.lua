@@ -51,7 +51,6 @@ end
 
 function Animal:hasTrait(traitName)
 	for slot = 1, 3 do
-		print(self.traits)
 		if self.traits[slot] == traitName then
 			return true
 		end
