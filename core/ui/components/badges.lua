@@ -51,20 +51,20 @@ Badges.STYLES = {
 		border = 0x7A3030FF,
 		text = 0xE58A8AFF,
 	},
-	neturalTrait = {
-		fill = 0x3B3833DA,
-		border = 0x3A363145,
-		text = 0x8A847845,
+	neutralTrait = {
+		fill = 0x26221CFF,
+		border = 0x6A5F4EFF,
+		text = 0xD3C8AFFF,
 	},
 	achivementTrait = {
-		fill = 0xB471C5DC,
-		border = 0x33243663,
-		text = 0xE58A8AD0,
+		fill = 0x23162BFF,
+		border = 0x6F4590FF,
+		text = 0xC9A0E8FF,
 	},
 	blankTrait = {
-		fill = 0x1C1A1745,
-		border = 0x3A363145,
-		text = 0xCCC9C279,
+		fill = 0x171411FF,
+		border = 0x2E2922FF,
+		text = 0x8A8070FF,
 	},
 	neutral = {
 		fill = 0x221D17FF,
@@ -105,12 +105,19 @@ local ORANGE = {
 	text = 0xF0A27CFF,
 }
 
+local WHITE = {
+	fill = 0x2A2A2AFF,
+	border = 0xA8A8A8FF,
+	text = 0xF2F2F2FF,
+}
+
 Badges.COLOUR_BLIND_STYLES = {
 	positiveTrait = BLUE,
 	buying = BLUE,
 	negativeTrait = ORANGE,
 	selling = ORANGE,
 	bad = ORANGE,
+	achivementTrait = WHITE,
 }
 
 -- Checked on every call so toggling the setting applies on the next render
